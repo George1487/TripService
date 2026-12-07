@@ -7,7 +7,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/George1487/MalyginGeorge/internal/domain/trip"
 	api "github.com/George1487/MalyginGeorge/internal/generated"
@@ -66,9 +67,8 @@ func decodePositionData(body io.Reader) (api.PositionData, error) {
 		return api.PositionData{}, fmt.Errorf("decode json object: %w", err)
 	}
 
-	if !coordinatesValid(positionData.Coordinates) || positionData.RecordedAt.IsZero() ||
-		positionData.RecordedAt.After(time.Now().Add(time.Minute)) {
-		return api.PositionData{}, fmt.Errorf("invalid position data: coordinates=%+v recorded_at=%v", positionData.Coordinates, positionData.RecordedAt)
+	if err := toCreatePosition(uuid.Nil, positionData).Validate(); err != nil {
+		return api.PositionData{}, err
 	}
 	return positionData, nil
 }
@@ -86,11 +86,6 @@ func requiredJSONObject(raw json.RawMessage, requiredFields ...string) (map[stri
 	}
 
 	return fields, nil
-}
-
-func coordinatesValid(coordinates api.Coordinates) bool {
-	return coordinates.Latitude >= -90 && coordinates.Latitude <= 90 &&
-		coordinates.Longitude >= -180 && coordinates.Longitude <= 180
 }
 
 func WriteJSON(w http.ResponseWriter, status int, payload any) {

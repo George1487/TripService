@@ -6,7 +6,6 @@
 //	mockgen -source contract.go -destination mocks_test.go -package get_test
 //
 
-// Package get_test is a generated GoMock package.
 package get_test
 
 import (
@@ -18,31 +17,26 @@ import (
 	gomock "go.uber.org/mock/gomock"
 )
 
-// MocktripRepository is a mock of tripRepository interface.
 type MocktripRepository struct {
 	ctrl     *gomock.Controller
 	recorder *MocktripRepositoryMockRecorder
 	isgomock struct{}
 }
 
-// MocktripRepositoryMockRecorder is the mock recorder for MocktripRepository.
 type MocktripRepositoryMockRecorder struct {
 	mock *MocktripRepository
 }
 
-// NewMocktripRepository creates a new mock instance.
 func NewMocktripRepository(ctrl *gomock.Controller) *MocktripRepository {
 	mock := &MocktripRepository{ctrl: ctrl}
 	mock.recorder = &MocktripRepositoryMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MocktripRepository) EXPECT() *MocktripRepositoryMockRecorder {
 	return m.recorder
 }
 
-// GetTrip mocks base method.
 func (m *MocktripRepository) GetTrip(ctx context.Context, id uuid.UUID) (trip.Trip, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetTrip", ctx, id)
@@ -51,7 +45,6 @@ func (m *MocktripRepository) GetTrip(ctx context.Context, id uuid.UUID) (trip.Tr
 	return ret0, ret1
 }
 
-// GetTrip indicates an expected call of GetTrip.
 func (mr *MocktripRepositoryMockRecorder) GetTrip(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTrip", reflect.TypeOf((*MocktripRepository)(nil).GetTrip), ctx, id)

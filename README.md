@@ -1,7 +1,7 @@
 # Trip service
 
-HTTP-сервис лабораторной работы №1: создаёт, возвращает и завершает поездки,
-хранит данные в PostgreSQL и поддерживает идемпотентное создание поездки.
+Сервис поездок с HTTP и gRPC API. Хранит поездки и маршруты в PostgreSQL,
+принимает команды из Kafka и публикует событие при завершении поездки.
 
 ## Локальный запуск
 
@@ -19,6 +19,21 @@ make run
 
 Основные команды: `make migrate`, `make migrate-down`, `make generate`,
 `make build`, `make run`.
+
+## Тесты
+
+`make test` запускает все unit-тесты.
+
+`make test-integration-kafka` запускает сценарии лабораторной 4 с `dockertest`.
+Нужен запущенный Docker: тесты сами поднимают PostgreSQL и Redpanda, применяют
+миграции и удаляют контейнеры после завершения. Проверяются создание поездки из
+топика, повтор команды, DLQ и обработка следующего сообщения, откат неуспешной
+команды, событие завершения и HTTP `200` при ошибке публикации.
+
+Без Make: `go test ./...` и
+`go test -tags=integration -count=1 ./internal/consumer/tripcommands`.
+Существующий `make test-integration` также запускает тесты репозиториев,
+которым нужна БД из `DATABASE_URL` с применёнными миграциями.
 
 ## Переменные окружения
 
@@ -90,7 +105,7 @@ make run
       │
       ├── (проверка отмены: если координата пришла, задача дропается)
       ▼
- [Push Gateway] ──HTTP POST /api/v1/push──> [Push Service]
+[Push Gateway] ──gRPC SendPush──> [Push Service]
 ```
 
 ### Параметры конфигурации
@@ -103,7 +118,72 @@ make run
 | `POSITION_QUEUE_SIZE` | Размер буфера очереди задач | `100` |
 | `POSITION_SCAN_BATCH_SIZE` | Размер порции при батчевом чтении выборки из БД | `100` |
 | `PUSH_HTTP_URL` | Базовый URL сервиса Push-уведомлений | генерируется tripgoctl |
-| `PUSH_REQUEST_TIMEOUT` | Таймаут на выполнение одного HTTP-запроса push | `1s` |
+| `PUSH_REQUEST_TIMEOUT` | Таймаут одного вызова Push Service | `1s` |
+
+## Лабораторная работа 4
+
+`tripgoctl environment start` поднимает PostgreSQL, Push Service, Redpanda и Console
+и записывает адреса в `.env`. После `make migrate` и `make run` сервис принимает HTTP
+на `HTTP_ADDR` и gRPC на `GRPC_ADDR` (по умолчанию `:9091`). Команда
+`grpcurl -plaintext localhost:9091 list tripgo.trip.v1.TripService` выводит методы.
+Зарегистрированы reflection и стандартная служба gRPC Health.
+
+| Метод TripService | Операция |
+|---|---|
+| CreateTrip | Создать поездку |
+| GetTrip | Получить поездку по UUID |
+| FinishTrip | Завершить активную поездку |
+| AddPosition | Записать координаты с временем фиксации |
+| ListPositions | Получить маршрут в порядке фиксации. Можно задать включительные границы `from`, `to` и ограничение `limit` |
+
+| Доменная ошибка | Код gRPC |
+|---|---|
+| Некорректный запрос или ошибка валидации | INVALID_ARGUMENT |
+| ErrTripNotFound | NOT_FOUND |
+| ErrTripCompleted | FAILED_PRECONDITION |
+| ErrDriverBusy | ALREADY_EXISTS |
+| Внутренняя ошибка | INTERNAL |
+
+Исходные контракты лежат в `contracts/proto`. Для генерации нужен `protoc`
+с системными protobuf-типами. `make generate-proto` собирает плагины версий из
+`go.mod` и обновляет файлы в `internal/generated/{trip,push}/v1`.
+`make generate` также обновляет HTTP API и моки. Оба транспорта используют одни и те же сценарии.
+Воркеры переиспользуют одно gRPC-соединение с `PUSH_GRPC_ADDR`. Для старой HTTP-заглушки
+можно задать `PUSH_TRANSPORT=http` и `PUSH_HTTP_URL`.
+
+| Топик | Ключ | Содержимое |
+|---|---|---|
+| `trip.commands.v1` | `driver_id` | JSON-команда создания поездки, заголовок `content-type: application/json` |
+| `trip.events.v1` | `trip_id` | JSON-событие завершения. Заголовки `event_type=trip.completed`, `event_id` (UUID из тела), `content-type: application/json` |
+| `trip.commands.v1.dlq` | Исходный ключ | Исходные байты и заголовки команды плюс `dlq.reason`, `dlq.error`, `dlq.original_topic`, `dlq.original_partition`, `dlq.original_offset`, `dlq.occurred_at` |
+
+Примеры сообщений для Console приведены в [контрактах событий](contracts/events/README.md).
+На [снимке Redpanda Console](docs/lab04-dlq.png) видны исходное сообщение и заголовки DLQ.
+Адреса брокеров задаёт `BROKER_BROKERS` через запятую, имена топиков —
+`TRIP_COMMANDS_TOPIC`, `TRIP_EVENTS_TOPIC` и `TRIP_COMMANDS_DLQ_TOPIC`.
+
+Группа `CONSUMER_GROUP` (по умолчанию `trip-service`) обрабатывает команды
+одного водителя по порядку внутри партиции. `CONSUMER_WORKERS` ограничивает число
+одновременно обрабатываемых партиций. Для валидной команды сервис вставляет
+`command_id` в `processed_commands` и создаёт поездку с историей в той же транзакции.
+Внешний ключ на поездку проверяется при коммите. При совпадении `command_id`
+вставка пропускается, повтор учитывается как `duplicate`.
+
+Ошибка разбора, валидации или транзакции отправляет команду сразу в DLQ.
+Оффсет продвигается только после коммита БД, распознанного дубля или подтверждения
+записи в DLQ. Если брокер не подтвердил запись или коммит оффсета, при повторном
+чтении сообщение может прийти ещё раз. Поэтому доставка команд и записей в DLQ — at-least-once.
+
+Оба варианта `FinishTrip` сначала фиксируют завершение в PostgreSQL, затем
+отправляют событие с ключом поездки. Если процесс остановится между коммитом БД
+и публикацией или брокер вернёт ошибку, событие может потеряться. Завершение
+остаётся в БД, клиент получает успешный ответ при ошибке публикации. Сервис
+пишет ошибку в лог и увеличивает `tripgo.events.published{result="error"}`.
+
+Длительность RPC видна в `rpc.server.duration` и `rpc.client.duration` с кодом
+ответа, публикации — в `messaging.publish.duration`. Результаты команд отражает
+`tripgo.commands.consumed`, отставание группы — `tripgo.consumer.lag`.
+Интервал измерения задаёт `CONSUMER_LAG_INTERVAL`, таймаут брокера — `BROKER_TIMEOUT`.
 
 ### Поведение при исчерпании очереди
 
