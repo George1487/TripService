@@ -29,5 +29,5 @@ ENTRYPOINT ["/goose"]
 FROM gcr.io/distroless/static-debian12:nonroot AS runtime
 COPY --from=build --chown=65532:65532 /out/trip-service /trip-service
 USER 65532:65532
-EXPOSE 8080
+EXPOSE 8080 9091
 ENTRYPOINT ["/trip-service"]

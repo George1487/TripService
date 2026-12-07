@@ -6,7 +6,6 @@
 //	mockgen -source contract.go -destination mocks_test.go -package create_test
 //
 
-// Package create_test is a generated GoMock package.
 package create_test
 
 import (
@@ -19,31 +18,26 @@ import (
 	gomock "go.uber.org/mock/gomock"
 )
 
-// MocktripRepository is a mock of tripRepository interface.
 type MocktripRepository struct {
 	ctrl     *gomock.Controller
 	recorder *MocktripRepositoryMockRecorder
 	isgomock struct{}
 }
 
-// MocktripRepositoryMockRecorder is the mock recorder for MocktripRepository.
 type MocktripRepositoryMockRecorder struct {
 	mock *MocktripRepository
 }
 
-// NewMocktripRepository creates a new mock instance.
 func NewMocktripRepository(ctrl *gomock.Controller) *MocktripRepository {
 	mock := &MocktripRepository{ctrl: ctrl}
 	mock.recorder = &MocktripRepositoryMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MocktripRepository) EXPECT() *MocktripRepositoryMockRecorder {
 	return m.recorder
 }
 
-// GetTrip mocks base method.
 func (m *MocktripRepository) GetTrip(ctx context.Context, id uuid.UUID) (trip.Trip, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetTrip", ctx, id)
@@ -52,37 +46,31 @@ func (m *MocktripRepository) GetTrip(ctx context.Context, id uuid.UUID) (trip.Tr
 	return ret0, ret1
 }
 
-// GetTrip indicates an expected call of GetTrip.
 func (mr *MocktripRepositoryMockRecorder) GetTrip(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTrip", reflect.TypeOf((*MocktripRepository)(nil).GetTrip), ctx, id)
 }
 
-// MocktripPositionRepository is a mock of tripPositionRepository interface.
 type MocktripPositionRepository struct {
 	ctrl     *gomock.Controller
 	recorder *MocktripPositionRepositoryMockRecorder
 	isgomock struct{}
 }
 
-// MocktripPositionRepositoryMockRecorder is the mock recorder for MocktripPositionRepository.
 type MocktripPositionRepositoryMockRecorder struct {
 	mock *MocktripPositionRepository
 }
 
-// NewMocktripPositionRepository creates a new mock instance.
 func NewMocktripPositionRepository(ctrl *gomock.Controller) *MocktripPositionRepository {
 	mock := &MocktripPositionRepository{ctrl: ctrl}
 	mock.recorder = &MocktripPositionRepositoryMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MocktripPositionRepository) EXPECT() *MocktripPositionRepositoryMockRecorder {
 	return m.recorder
 }
 
-// AddPosition mocks base method.
 func (m *MocktripPositionRepository) AddPosition(ctx context.Context, position *trip.Position) (*trip.Position, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "AddPosition", ctx, position)
@@ -91,13 +79,11 @@ func (m *MocktripPositionRepository) AddPosition(ctx context.Context, position *
 	return ret0, ret1
 }
 
-// AddPosition indicates an expected call of AddPosition.
 func (mr *MocktripPositionRepositoryMockRecorder) AddPosition(ctx, position any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddPosition", reflect.TypeOf((*MocktripPositionRepository)(nil).AddPosition), ctx, position)
 }
 
-// UpdateLastPositionAt mocks base method.
 func (m *MocktripPositionRepository) UpdateLastPositionAt(ctx context.Context, tripID uuid.UUID, LastPositionAt time.Time) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "UpdateLastPositionAt", ctx, tripID, LastPositionAt)
@@ -105,37 +91,31 @@ func (m *MocktripPositionRepository) UpdateLastPositionAt(ctx context.Context, t
 	return ret0
 }
 
-// UpdateLastPositionAt indicates an expected call of UpdateLastPositionAt.
 func (mr *MocktripPositionRepositoryMockRecorder) UpdateLastPositionAt(ctx, tripID, LastPositionAt any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateLastPositionAt", reflect.TypeOf((*MocktripPositionRepository)(nil).UpdateLastPositionAt), ctx, tripID, LastPositionAt)
 }
 
-// MocktxManager is a mock of txManager interface.
 type MocktxManager struct {
 	ctrl     *gomock.Controller
 	recorder *MocktxManagerMockRecorder
 	isgomock struct{}
 }
 
-// MocktxManagerMockRecorder is the mock recorder for MocktxManager.
 type MocktxManagerMockRecorder struct {
 	mock *MocktxManager
 }
 
-// NewMocktxManager creates a new mock instance.
 func NewMocktxManager(ctrl *gomock.Controller) *MocktxManager {
 	mock := &MocktxManager{ctrl: ctrl}
 	mock.recorder = &MocktxManagerMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MocktxManager) EXPECT() *MocktxManagerMockRecorder {
 	return m.recorder
 }
 
-// Do mocks base method.
 func (m *MocktxManager) Do(ctx context.Context, fn func(context.Context) error) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Do", ctx, fn)
@@ -143,43 +123,36 @@ func (m *MocktxManager) Do(ctx context.Context, fn func(context.Context) error) 
 	return ret0
 }
 
-// Do indicates an expected call of Do.
 func (mr *MocktxManagerMockRecorder) Do(ctx, fn any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Do", reflect.TypeOf((*MocktxManager)(nil).Do), ctx, fn)
 }
 
-// MockmetricsRecorder is a mock of metricsRecorder interface.
 type MockmetricsRecorder struct {
 	ctrl     *gomock.Controller
 	recorder *MockmetricsRecorderMockRecorder
 	isgomock struct{}
 }
 
-// MockmetricsRecorderMockRecorder is the mock recorder for MockmetricsRecorder.
 type MockmetricsRecorderMockRecorder struct {
 	mock *MockmetricsRecorder
 }
 
-// NewMockmetricsRecorder creates a new mock instance.
 func NewMockmetricsRecorder(ctrl *gomock.Controller) *MockmetricsRecorder {
 	mock := &MockmetricsRecorder{ctrl: ctrl}
 	mock.recorder = &MockmetricsRecorderMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockmetricsRecorder) EXPECT() *MockmetricsRecorderMockRecorder {
 	return m.recorder
 }
 
-// PositionSaved mocks base method.
 func (m *MockmetricsRecorder) PositionSaved(ctx context.Context) {
 	m.ctrl.T.Helper()
 	m.ctrl.Call(m, "PositionSaved", ctx)
 }
 
-// PositionSaved indicates an expected call of PositionSaved.
 func (mr *MockmetricsRecorderMockRecorder) PositionSaved(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PositionSaved", reflect.TypeOf((*MockmetricsRecorder)(nil).PositionSaved), ctx)

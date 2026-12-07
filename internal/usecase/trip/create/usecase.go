@@ -33,8 +33,12 @@ func New(
 }
 
 func (u *Usecase) Execute(ctx context.Context, data model.CreateTripData) (trip.Trip, error) {
+	return u.ExecuteWithID(ctx, uuid.New(), data)
+}
+
+func (u *Usecase) ExecuteWithID(ctx context.Context, id uuid.UUID, data model.CreateTripData) (trip.Trip, error) {
 	newTrip := trip.Trip{
-		ID:         uuid.New(),
+		ID:         id,
 		UserID:     data.UserID,
 		DriverID:   data.DriverID,
 		StartPoint: data.StartPoint,

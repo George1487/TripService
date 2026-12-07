@@ -6,7 +6,6 @@
 //	mockgen -source contract.go -destination mocks_test.go -package create_test
 //
 
-// Package create_test is a generated GoMock package.
 package create_test
 
 import (
@@ -18,31 +17,26 @@ import (
 	gomock "go.uber.org/mock/gomock"
 )
 
-// MockcreateUsecase is a mock of createUsecase interface.
 type MockcreateUsecase struct {
 	ctrl     *gomock.Controller
 	recorder *MockcreateUsecaseMockRecorder
 	isgomock struct{}
 }
 
-// MockcreateUsecaseMockRecorder is the mock recorder for MockcreateUsecase.
 type MockcreateUsecaseMockRecorder struct {
 	mock *MockcreateUsecase
 }
 
-// NewMockcreateUsecase creates a new mock instance.
 func NewMockcreateUsecase(ctrl *gomock.Controller) *MockcreateUsecase {
 	mock := &MockcreateUsecase{ctrl: ctrl}
 	mock.recorder = &MockcreateUsecaseMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockcreateUsecase) EXPECT() *MockcreateUsecaseMockRecorder {
 	return m.recorder
 }
 
-// Execute mocks base method.
 func (m *MockcreateUsecase) Execute(ctx context.Context, data model.CreateTripData) (trip.Trip, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Execute", ctx, data)
@@ -51,7 +45,6 @@ func (m *MockcreateUsecase) Execute(ctx context.Context, data model.CreateTripDa
 	return ret0, ret1
 }
 
-// Execute indicates an expected call of Execute.
 func (mr *MockcreateUsecaseMockRecorder) Execute(ctx, data any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Execute", reflect.TypeOf((*MockcreateUsecase)(nil).Execute), ctx, data)

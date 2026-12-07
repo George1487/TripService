@@ -8,8 +8,6 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/google/uuid"
-
 	"github.com/George1487/MalyginGeorge/internal/domain/trip"
 	api "github.com/George1487/MalyginGeorge/internal/generated"
 	"github.com/George1487/MalyginGeorge/internal/http/domainerror"
@@ -71,11 +69,8 @@ func decodeCreateTripRequest(body io.Reader) (api.TripData, error) {
 		return api.TripData{}, fmt.Errorf("decode trip data: %w", err)
 	}
 
-	if tripData.UserId == uuid.Nil || tripData.DriverId == uuid.Nil ||
-		!coordinatesValid(tripData.StartPoint) ||
-		!coordinatesValid(tripData.EndPoint) ||
-		tripData.Price < 0 {
-		return api.TripData{}, errors.New("trip data failed validation")
+	if err := toCreateTripData(tripData).Validate(); err != nil {
+		return api.TripData{}, err
 	}
 
 	return tripData, nil
@@ -94,11 +89,6 @@ func requiredJSONObject(raw json.RawMessage, requiredFields ...string) (map[stri
 	}
 
 	return fields, nil
-}
-
-func coordinatesValid(coordinates api.Coordinates) bool {
-	return coordinates.Latitude >= -90 && coordinates.Latitude <= 90 &&
-		coordinates.Longitude >= -180 && coordinates.Longitude <= 180
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {

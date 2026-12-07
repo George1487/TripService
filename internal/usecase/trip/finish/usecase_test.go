@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,11 +40,18 @@ func TestUsecase_Execute(t *testing.T) {
 		UserID:     uuid.New(),
 		DriverID:   uuid.New(),
 		Status:     trip.StatusActive,
-		StartedAt:  time.Now().Add(-10 * time.Minute),
+		StartedAt:  time.Date(1999, 12, 31, 23, 50, 0, 0, time.UTC),
 		FinishedAt: nil,
 	}
 
 	now := time.Now()
+	finishedTrip := func() trip.Trip {
+		finishedAt := time.Now().UTC()
+		expected := activeTrip
+		expected.Status = trip.StatusCompleted
+		expected.FinishedAt = &finishedAt
+		return expected
+	}
 	completedTrip := trip.Trip{
 		ID:         tripID,
 		UserID:     uuid.New(),
@@ -73,7 +81,7 @@ func TestUsecase_Execute(t *testing.T) {
 						GetTripForUpdate(gomock.Any(), tripID).
 						Return(activeTrip, nil)
 					m.tripRepo.EXPECT().
-						Update(gomock.Any(), gomock.Any()).
+						Update(gomock.Any(), finishedTrip()).
 						Return(nil)
 					m.tripHistoryRepo.EXPECT().
 						AddTransition(gomock.Any(), tripID, gomock.Any(), trip.StatusCompleted, nil).
@@ -85,9 +93,7 @@ func TestUsecase_Execute(t *testing.T) {
 			out: out{
 				assert: func(t *testing.T, res trip.Trip, err error) {
 					require.NoError(t, err)
-					require.Equal(t, tripID, res.ID)
-					require.Equal(t, trip.StatusCompleted, res.Status)
-					require.NotNil(t, res.FinishedAt)
+					require.Equal(t, finishedTrip(), res)
 				},
 			},
 		},
@@ -154,7 +160,7 @@ func TestUsecase_Execute(t *testing.T) {
 						GetTripForUpdate(gomock.Any(), tripID).
 						Return(activeTrip, nil)
 					m.tripRepo.EXPECT().
-						Update(gomock.Any(), gomock.Any()).
+						Update(gomock.Any(), finishedTrip()).
 						Return(errors.New("db update error"))
 				},
 			},
@@ -181,7 +187,7 @@ func TestUsecase_Execute(t *testing.T) {
 						GetTripForUpdate(gomock.Any(), tripID).
 						Return(activeTrip, nil)
 					m.tripRepo.EXPECT().
-						Update(gomock.Any(), gomock.Any()).
+						Update(gomock.Any(), finishedTrip()).
 						Return(nil)
 					m.tripHistoryRepo.EXPECT().
 						AddTransition(gomock.Any(), tripID, gomock.Any(), trip.StatusCompleted, nil).
@@ -221,6 +227,7 @@ func TestUsecase_Execute(t *testing.T) {
 		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			m := mocks{
 				tripRepo:        NewMocktripRepository(ctrl),
@@ -234,6 +241,7 @@ func TestUsecase_Execute(t *testing.T) {
 			res, err := uc.Execute(tt.in.ctx, tt.in.id)
 
 			tt.out.assert(t, res, err)
+			})
 		})
 	}
 }
