@@ -34,6 +34,7 @@ type CreateTripCommand struct {
 	Price      *int64    `json:"price"`
 	IssuedAt   time.Time `json:"issued_at"`
 }
+
 //go:generate go tool mockgen -source=command.go -destination=command_mocks_test.go -package=tripcommands_test
 
 type creator interface {

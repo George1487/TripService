@@ -228,19 +228,19 @@ func TestUsecase_Execute(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-			ctrl := gomock.NewController(t)
-			m := mocks{
-				tripRepo:        NewMocktripRepository(ctrl),
-				tripHistoryRepo: NewMocktripHistoryRepository(ctrl),
-				txManager:       NewMocktxManager(ctrl),
-				metrics:         NewMockmetricsRecorder(ctrl),
-			}
-			tt.in.setup(m)
+				ctrl := gomock.NewController(t)
+				m := mocks{
+					tripRepo:        NewMocktripRepository(ctrl),
+					tripHistoryRepo: NewMocktripHistoryRepository(ctrl),
+					txManager:       NewMocktxManager(ctrl),
+					metrics:         NewMockmetricsRecorder(ctrl),
+				}
+				tt.in.setup(m)
 
-			uc := finish.New(m.tripRepo, m.tripHistoryRepo, m.txManager, m.metrics)
-			res, err := uc.Execute(tt.in.ctx, tt.in.id)
+				uc := finish.New(m.tripRepo, m.tripHistoryRepo, m.txManager, m.metrics)
+				res, err := uc.Execute(tt.in.ctx, tt.in.id)
 
-			tt.out.assert(t, res, err)
+				tt.out.assert(t, res, err)
 			})
 		})
 	}

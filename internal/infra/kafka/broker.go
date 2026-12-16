@@ -36,7 +36,19 @@ func (b *Broker) Publish(ctx context.Context, r *kgo.Record) error {
 	ctx, cancel := context.WithTimeout(ctx, b.timeout)
 	defer cancel()
 	start := time.Now()
-	err := b.Client.ProduceSync(ctx, r).FirstErr()
-	b.metrics.PublishDuration(ctx, r.Topic, time.Since(start))
+	topic := r.Topic
+
+	result := make(chan error, 1)
+	b.Client.Produce(ctx, r, func(_ *kgo.Record, err error) {
+		result <- err
+	})
+
+	var err error
+	select {
+	case err = <-result:
+	case <-ctx.Done():
+		err = ctx.Err()
+	}
+	b.metrics.PublishDuration(ctx, topic, time.Since(start))
 	return err
 }

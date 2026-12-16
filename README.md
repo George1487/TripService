@@ -158,7 +158,8 @@ make run
 | `trip.commands.v1.dlq` | Исходный ключ | Исходные байты и заголовки команды плюс `dlq.reason`, `dlq.error`, `dlq.original_topic`, `dlq.original_partition`, `dlq.original_offset`, `dlq.occurred_at` |
 
 Примеры сообщений для Console приведены в [контрактах событий](contracts/events/README.md).
-На [снимке Redpanda Console](docs/lab04-dlq.png) видны исходное сообщение и заголовки DLQ.
+В Redpanda Console видны [исходная команда с отрицательной ценой](docs/lab04-dlq-value.png)
+и [заголовки DLQ с причиной `invalid_command`](docs/lab04-dlq.png).
 Адреса брокеров задаёт `BROKER_BROKERS` через запятую, имена топиков —
 `TRIP_COMMANDS_TOPIC`, `TRIP_EVENTS_TOPIC` и `TRIP_COMMANDS_DLQ_TOPIC`.
 

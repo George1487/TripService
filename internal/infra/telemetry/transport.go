@@ -19,9 +19,12 @@ type TransportMetrics struct {
 
 func NewTransportMetrics() (*TransportMetrics, error) {
 	m := otel.Meter("trip-service")
-	server, e1 := m.Float64Histogram("rpc.server.duration", metric.WithUnit("s"))
-	client, e2 := m.Float64Histogram("rpc.client.duration", metric.WithUnit("s"))
-	publish, e3 := m.Float64Histogram("messaging.publish.duration", metric.WithUnit("s"))
+	server, e1 := m.Float64Histogram("rpc.server.duration", metric.WithUnit("s"),
+		metric.WithExplicitBucketBoundaries(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10))
+	client, e2 := m.Float64Histogram("rpc.client.duration", metric.WithUnit("s"),
+		metric.WithExplicitBucketBoundaries(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10))
+	publish, e3 := m.Float64Histogram("messaging.publish.duration", metric.WithUnit("s"),
+		metric.WithExplicitBucketBoundaries(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10))
 	published, e4 := m.Int64Counter("tripgo.events.published")
 	consumed, e5 := m.Int64Counter("tripgo.commands.consumed")
 	lag, e6 := m.Int64Gauge("tripgo.consumer.lag")

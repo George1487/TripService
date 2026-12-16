@@ -260,8 +260,46 @@ func (c testConsumer) assertDLQ(t *testing.T, original *kgo.Record, reason strin
 	}
 }
 
+type tripCounter struct{ created int }
+
+func (c *tripCounter) TripCreated(context.Context) { c.created++ }
+
 func TestConsumer_Run(t *testing.T) {
 	env := startEnvironment(t)
+
+	t.Run("trip metric follows outer commit", func(t *testing.T) {
+		tx := transaction.NewPgxTxManager(env.db)
+		repo := triprepo.New(env.db)
+		counter := &tripCounter{}
+		inbox := commands.Inbox{}
+		handler := tripcommands.NewHandler(create.New(repo, repo, tx, counter), tx, inbox)
+		data := model.CreateTripData{UserID: uuid.New(), DriverID: uuid.New(), Price: 100}
+		key := []byte(data.DriverID.String())
+		body := commandBody(t, uuid.New(), data)
+
+		err := tx.Do(t.Context(), func(ctx context.Context) error {
+			_, err := handler.Handle(ctx, key, body)
+			if err != nil {
+				return err
+			}
+			assert.Zero(t, counter.created)
+			// A missing trip violates the deferred foreign key only at commit.
+			_, err = inbox.Claim(ctx, uuid.New(), uuid.New())
+			return err
+		})
+		require.ErrorContains(t, err, "23503")
+		require.Zero(t, counter.created)
+
+		result, err := handler.Handle(t.Context(), key, body)
+		require.NoError(t, err)
+		require.Equal(t, "ok", result)
+		require.Equal(t, 1, counter.created)
+
+		result, err = handler.Handle(t.Context(), key, body)
+		require.NoError(t, err)
+		require.Equal(t, "duplicate", result)
+		require.Equal(t, 1, counter.created)
+	})
 
 	t.Run("valid command creates trip", func(t *testing.T) {
 		consumer := startConsumer(t, env)

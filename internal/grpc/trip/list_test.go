@@ -41,7 +41,7 @@ func TestService_ListPositions(t *testing.T) {
 		in   in
 		out  out
 	}{
-		{name: "success", in: in{req: req, setup: returns([]trip.Position{{ID: 1, TripID: id, RecordedAt: at.Add(-time.Minute)}, position, {ID: 3, TripID: id, RecordedAt: at.Add(time.Minute)}}, nil)}, out: out{code: codes.OK, response: &pb.ListPositionsResponse{Positions: []*pb.Position{wantPosition}}}},
+		{name: caseSuccess, in: in{req: req, setup: returns([]trip.Position{{ID: 1, TripID: id, RecordedAt: at.Add(-time.Minute)}, position, {ID: 3, TripID: id, RecordedAt: at.Add(time.Minute)}}, nil)}, out: out{code: codes.OK, response: &pb.ListPositionsResponse{Positions: []*pb.Position{wantPosition}}}},
 		{name: "nil list request", in: in{setup: func(m mocks) {}}, out: out{code: codes.InvalidArgument}},
 		{name: "absent filters", in: in{req: &pb.ListPositionsRequest{TripId: id.String()}, setup: returns([]trip.Position{position}, nil)}, out: out{code: codes.OK, response: &pb.ListPositionsResponse{Positions: []*pb.Position{wantPosition}}}},
 		{name: "empty positions", in: in{req: &pb.ListPositionsRequest{TripId: id.String()}, setup: returns(nil, nil)}, out: out{code: codes.OK, response: &pb.ListPositionsResponse{}}},
@@ -50,11 +50,11 @@ func TestService_ListPositions(t *testing.T) {
 		{name: "invalid to timestamp", in: in{req: &pb.ListPositionsRequest{TripId: id.String(), To: &timestamppb.Timestamp{Nanos: -1}}, setup: func(m mocks) {}}, out: out{code: codes.InvalidArgument}},
 		{name: "negative limit", in: in{req: &pb.ListPositionsRequest{TripId: id.String(), Limit: -1}, setup: func(m mocks) {}}, out: out{code: codes.InvalidArgument}},
 		{name: "inverted time range", in: in{req: &pb.ListPositionsRequest{TripId: id.String(), From: req.To, To: req.From}, setup: func(m mocks) {}}, out: out{code: codes.InvalidArgument}},
-		{name: "invalid request", in: in{req: req, setup: returns(nil, trip.ErrInvalidRequest)}, out: out{code: codes.InvalidArgument}},
-		{name: "trip not found", in: in{req: req, setup: returns(nil, trip.ErrTripNotFound)}, out: out{code: codes.NotFound}},
-		{name: "trip already completed", in: in{req: req, setup: returns(nil, trip.ErrTripCompleted)}, out: out{code: codes.FailedPrecondition}},
-		{name: "driver busy", in: in{req: req, setup: returns(nil, trip.ErrDriverBusy)}, out: out{code: codes.AlreadyExists}},
-		{name: "internal error", in: in{req: req, setup: returns(nil, errors.New("storage failed"))}, out: out{code: codes.Internal}},
+		{name: caseInvalidRequest, in: in{req: req, setup: returns(nil, trip.ErrInvalidRequest)}, out: out{code: codes.InvalidArgument}},
+		{name: caseTripNotFound, in: in{req: req, setup: returns(nil, trip.ErrTripNotFound)}, out: out{code: codes.NotFound}},
+		{name: caseTripAlreadyCompleted, in: in{req: req, setup: returns(nil, trip.ErrTripCompleted)}, out: out{code: codes.FailedPrecondition}},
+		{name: caseDriverBusy, in: in{req: req, setup: returns(nil, trip.ErrDriverBusy)}, out: out{code: codes.AlreadyExists}},
+		{name: caseInternalError, in: in{req: req, setup: returns(nil, errors.New("storage failed"))}, out: out{code: codes.Internal}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -48,13 +48,13 @@ build:
 	go build ./...
 
 lint:
-	golangci-lint run
+	go tool golangci-lint run
 
 test:
-	go test -coverprofile=coverage.out ./...
+	go test -race -coverprofile=coverage.out ./...
 
 test-integration:
-	go test -tags=integration ./...
+	go test -race -tags=integration ./...
 
 test-integration-kafka:
-	go test -tags=integration -count=1 ./internal/consumer/tripcommands
+	go test -race -tags=integration -count=1 ./internal/consumer/tripcommands

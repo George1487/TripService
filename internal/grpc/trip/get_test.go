@@ -41,14 +41,14 @@ func TestService_GetTrip(t *testing.T) {
 		in   in
 		out  out
 	}{
-		{name: "success", in: in{req: req, setup: returns(found, nil)}, out: out{code: codes.OK, response: want}},
+		{name: caseSuccess, in: in{req: req, setup: returns(found, nil)}, out: out{code: codes.OK, response: want}},
 		{name: "nil get request", in: in{setup: func(m mocks) {}}, out: out{code: codes.InvalidArgument}},
 		{name: "invalid trip ID", in: in{req: &pb.GetTripRequest{TripId: "invalid"}, setup: func(m mocks) {}}, out: out{code: codes.InvalidArgument}},
-		{name: "invalid request", in: in{req: req, setup: returns(trip.Trip{}, trip.ErrInvalidRequest)}, out: out{code: codes.InvalidArgument}},
-		{name: "trip not found", in: in{req: req, setup: returns(trip.Trip{}, trip.ErrTripNotFound)}, out: out{code: codes.NotFound}},
-		{name: "trip already completed", in: in{req: req, setup: returns(trip.Trip{}, trip.ErrTripCompleted)}, out: out{code: codes.FailedPrecondition}},
-		{name: "driver busy", in: in{req: req, setup: returns(trip.Trip{}, trip.ErrDriverBusy)}, out: out{code: codes.AlreadyExists}},
-		{name: "internal error", in: in{req: req, setup: returns(trip.Trip{}, errors.New("storage failed"))}, out: out{code: codes.Internal}},
+		{name: caseInvalidRequest, in: in{req: req, setup: returns(trip.Trip{}, trip.ErrInvalidRequest)}, out: out{code: codes.InvalidArgument}},
+		{name: caseTripNotFound, in: in{req: req, setup: returns(trip.Trip{}, trip.ErrTripNotFound)}, out: out{code: codes.NotFound}},
+		{name: caseTripAlreadyCompleted, in: in{req: req, setup: returns(trip.Trip{}, trip.ErrTripCompleted)}, out: out{code: codes.FailedPrecondition}},
+		{name: caseDriverBusy, in: in{req: req, setup: returns(trip.Trip{}, trip.ErrDriverBusy)}, out: out{code: codes.AlreadyExists}},
+		{name: caseInternalError, in: in{req: req, setup: returns(trip.Trip{}, errors.New("storage failed"))}, out: out{code: codes.Internal}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

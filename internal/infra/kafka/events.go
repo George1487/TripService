@@ -12,6 +12,7 @@ import (
 	"github.com/George1487/MalyginGeorge/internal/domain/trip"
 )
 
+//go:generate go tool mockgen -source=events.go -destination=events_mocks_test.go -package=kafka
 const completedType = "trip.completed"
 
 type TripCompletedEvent struct {
@@ -25,7 +26,6 @@ type TripCompletedEvent struct {
 	FinishedAt time.Time `json:"finished_at"`
 	OccurredAt time.Time `json:"occurred_at"`
 }
-//go:generate go tool mockgen -source=events.go -destination=events_mocks_test.go -package=kafka
 
 type recordPublisher interface {
 	Publish(context.Context, *kgo.Record) error
@@ -36,10 +36,10 @@ type eventMetrics interface {
 }
 
 type CompletionPublisher struct {
-	broker recordPublisher
+	broker  recordPublisher
 	metrics eventMetrics
-	topic  string
-	logger *slog.Logger
+	topic   string
+	logger  *slog.Logger
 }
 
 func NewCompletionPublisher(b *Broker, topic string, logger *slog.Logger) *CompletionPublisher {
@@ -50,7 +50,7 @@ func (p *CompletionPublisher) PublishCompleted(ctx context.Context, t trip.Trip)
 	event := TripCompletedEvent{
 		EventID: uuid.New(), EventType: completedType, TripID: t.ID,
 		UserID: t.UserID, DriverID: t.DriverID, Price: t.Price,
-		StartedAt: t.StartedAt.UTC(), FinishedAt: t.FinishedAt.UTC(), OccurredAt: time.Now().UTC(),
+		StartedAt: t.StartedAt.UTC(), FinishedAt: t.FinishedAt.UTC(), OccurredAt: time.Now().UTC().Truncate(time.Millisecond),
 	}
 	body, err := json.Marshal(event)
 	if err == nil {

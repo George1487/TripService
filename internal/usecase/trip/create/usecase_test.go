@@ -58,10 +58,20 @@ func TestUsecase_Execute(t *testing.T) {
 				ctx:  context.Background(),
 				data: validData,
 				setup: func(m mocks) {
+					var afterCommit func(context.Context)
+					m.txManager.EXPECT().AfterCommit(gomock.Any(), gomock.Any()).
+						DoAndReturn(func(_ context.Context, callback func(context.Context)) error {
+							afterCommit = callback
+							return nil
+						})
 					m.txManager.EXPECT().
 						Do(gomock.Any(), gomock.Any()).
 						DoAndReturn(func(ctx context.Context, fn func(context.Context) error) error {
-							return fn(ctx)
+							if err := fn(ctx); err != nil {
+								return err
+							}
+							afterCommit(ctx)
+							return nil
 						})
 					m.tripRepo.EXPECT().
 						Save(gomock.Any(), gomock.Any()).

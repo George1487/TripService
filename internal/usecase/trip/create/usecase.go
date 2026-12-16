@@ -45,7 +45,7 @@ func (u *Usecase) ExecuteWithID(ctx context.Context, id uuid.UUID, data model.Cr
 		EndPoint:   data.EndPoint,
 		Price:      data.Price,
 		Status:     trip.StatusActive,
-		StartedAt:  time.Now().UTC(),
+		StartedAt:  time.Now().UTC().Truncate(time.Microsecond),
 		FinishedAt: nil,
 	}
 
@@ -58,14 +58,13 @@ func (u *Usecase) ExecuteWithID(ctx context.Context, id uuid.UUID, data model.Cr
 			return fmt.Errorf("save trip history: %w", err)
 		}
 
+		if u.metrics != nil {
+			return u.txManager.AfterCommit(txCtx, u.metrics.TripCreated)
+		}
 		return nil
 	})
 	if err != nil {
 		return trip.Trip{}, fmt.Errorf("on transaction: %w", err)
-	}
-
-	if u.metrics != nil {
-		u.metrics.TripCreated(ctx)
 	}
 
 	return newTrip, nil

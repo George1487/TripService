@@ -44,7 +44,7 @@ func TestService_AddPosition(t *testing.T) {
 		in   in
 		out  out
 	}{
-		{name: "success", in: in{req: req, setup: returns(&position, nil)}, out: out{code: codes.OK, response: wantPosition}},
+		{name: caseSuccess, in: in{req: req, setup: returns(&position, nil)}, out: out{code: codes.OK, response: wantPosition}},
 		{name: "nil add request", in: in{setup: func(m mocks) {}}, out: out{code: codes.InvalidArgument}},
 		{name: "zero trip ID", in: in{req: &pb.AddPositionRequest{TripId: uuid.Nil.String(), Coordinates: req.Coordinates, RecordedAt: req.RecordedAt}, setup: func(m mocks) {}}, out: out{code: codes.InvalidArgument}},
 		{name: "zero domain time", in: in{req: &pb.AddPositionRequest{TripId: id.String(), Coordinates: req.Coordinates, RecordedAt: timestamppb.New(time.Time{})}, setup: func(m mocks) {}}, out: out{code: codes.InvalidArgument}},
@@ -56,11 +56,11 @@ func TestService_AddPosition(t *testing.T) {
 		{name: "missing timestamp", in: in{req: &pb.AddPositionRequest{TripId: id.String(), Coordinates: req.Coordinates}, setup: func(m mocks) {}}, out: out{code: codes.InvalidArgument}},
 		{name: "invalid timestamp", in: in{req: &pb.AddPositionRequest{TripId: id.String(), Coordinates: req.Coordinates, RecordedAt: &timestamppb.Timestamp{Nanos: -1}}, setup: func(m mocks) {}}, out: out{code: codes.InvalidArgument}},
 		{name: "missing coordinates", in: in{req: &pb.AddPositionRequest{TripId: id.String(), RecordedAt: req.RecordedAt}, setup: func(m mocks) {}}, out: out{code: codes.InvalidArgument}},
-		{name: "invalid request", in: in{req: req, setup: returns(nil, trip.ErrInvalidRequest)}, out: out{code: codes.InvalidArgument}},
-		{name: "trip not found", in: in{req: req, setup: returns(nil, trip.ErrTripNotFound)}, out: out{code: codes.NotFound}},
-		{name: "trip already completed", in: in{req: req, setup: returns(nil, trip.ErrTripCompleted)}, out: out{code: codes.FailedPrecondition}},
-		{name: "driver busy", in: in{req: req, setup: returns(nil, trip.ErrDriverBusy)}, out: out{code: codes.AlreadyExists}},
-		{name: "internal error", in: in{req: req, setup: returns(nil, errors.New("storage failed"))}, out: out{code: codes.Internal}},
+		{name: caseInvalidRequest, in: in{req: req, setup: returns(nil, trip.ErrInvalidRequest)}, out: out{code: codes.InvalidArgument}},
+		{name: caseTripNotFound, in: in{req: req, setup: returns(nil, trip.ErrTripNotFound)}, out: out{code: codes.NotFound}},
+		{name: caseTripAlreadyCompleted, in: in{req: req, setup: returns(nil, trip.ErrTripCompleted)}, out: out{code: codes.FailedPrecondition}},
+		{name: caseDriverBusy, in: in{req: req, setup: returns(nil, trip.ErrDriverBusy)}, out: out{code: codes.AlreadyExists}},
+		{name: caseInternalError, in: in{req: req, setup: returns(nil, errors.New("storage failed"))}, out: out{code: codes.Internal}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
