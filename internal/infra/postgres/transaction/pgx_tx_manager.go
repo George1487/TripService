@@ -20,9 +20,26 @@ func NewPgxTxManager(pool *pgxpool.Pool) *PgxTxManager {
 
 type TxKey struct{}
 
+type TxValue struct {
+	tx        pgx.Tx
+	callbacks []func(context.Context)
+}
+
 func TxFromContext(ctx context.Context) (pgx.Tx, bool) {
-	tx, ok := ctx.Value(TxKey{}).(pgx.Tx)
-	return tx, ok
+	state, ok := ctx.Value(TxKey{}).(*TxValue)
+	if !ok {
+		return nil, false
+	}
+	return state.tx, true
+}
+
+func (txm *PgxTxManager) AfterCommit(ctx context.Context, fn func(context.Context)) error {
+	state, ok := ctx.Value(TxKey{}).(*TxValue)
+	if !ok {
+		return errors.New("pgx.TxManager.AfterCommit: no transaction in context")
+	}
+	state.callbacks = append(state.callbacks, fn)
+	return nil
 }
 
 func (txm *PgxTxManager) Do(ctx context.Context, fn func(ctx context.Context) error) error {
@@ -45,7 +62,8 @@ func (txm *PgxTxManager) Do(ctx context.Context, fn func(ctx context.Context) er
 		}
 	}()
 
-	err = fn(context.WithValue(ctx, TxKey{}, tr))
+	state := &TxValue{tx: tr}
+	err = fn(context.WithValue(ctx, TxKey{}, state))
 	if err != nil {
 		rbErr := tr.Rollback(ctx)
 		if rbErr != nil {
@@ -59,6 +77,9 @@ func (txm *PgxTxManager) Do(ctx context.Context, fn func(ctx context.Context) er
 	err = tr.Commit(ctx)
 	if err != nil {
 		return fmt.Errorf("pgx.TxManager.Commit: %w", err)
+	}
+	for _, callback := range state.callbacks {
+		callback(ctx)
 	}
 	return nil
 }

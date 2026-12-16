@@ -186,7 +186,6 @@ func TestRepository_GetTripsSurvey(t *testing.T) {
 	now := time.Now().Truncate(time.Microsecond).UTC()
 	staleAfter := 60 * time.Second
 
-	// 1. Stale active trip without positions (started 120s ago) -> Should be returned
 	staleTripNoPositions := trip.Trip{
 		ID:         uuid.New(),
 		UserID:     uuid.New(),
@@ -198,7 +197,6 @@ func TestRepository_GetTripsSurvey(t *testing.T) {
 		StartedAt:  now.Add(-120 * time.Second),
 	}
 
-	// 2. Stale active trip with old position (started 300s ago, last position 90s ago) -> Should be returned
 	lastPos := now.Add(-90 * time.Second)
 	staleTripWithPosition := trip.Trip{
 		ID:             uuid.New(),
@@ -212,7 +210,6 @@ func TestRepository_GetTripsSurvey(t *testing.T) {
 		LastPositionAt: &lastPos,
 	}
 
-	// 3. Fresh active trip (started 300s ago, last position 10s ago) -> Should NOT be returned
 	freshPos := now.Add(-10 * time.Second)
 	freshTrip := trip.Trip{
 		ID:             uuid.New(),
@@ -226,7 +223,6 @@ func TestRepository_GetTripsSurvey(t *testing.T) {
 		LastPositionAt: &freshPos,
 	}
 
-	// 4. Completed trip (started 300s ago, finished 100s ago) -> Should NOT be returned
 	finishedAt := now.Add(-100 * time.Second)
 	completedTrip := trip.Trip{
 		ID:         uuid.New(),

@@ -13,10 +13,21 @@ import (
 var validate = validator.New()
 
 type Config struct {
-	HTTPAddr        string        `env:"HTTP_ADDR,required,notEmpty" validate:"required"`
-	LogLevel        string        `env:"LOG_LEVEL,required,notEmpty" validate:"required,oneof=debug info warn error DEBUG INFO WARN ERROR"`
-	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT,required" validate:"gt=0"`
-	IdempotencyTTL  time.Duration `env:"IDEMPOTENCY_TTL" envDefault:"24h" validate:"gt=0"`
+	GRPCAddr             string        `env:"GRPC_ADDR,notEmpty" envDefault:":9091"`
+	PushTransport        string        `env:"PUSH_TRANSPORT,notEmpty" envDefault:"grpc" validate:"omitempty,oneof=grpc http"`
+	PushGRPCAddr         string        `env:"PUSH_GRPC_ADDR"`
+	BrokerBrokers        []string      `env:"BROKER_BROKERS,required,notEmpty" envSeparator:","`
+	TripEventsTopic      string        `env:"TRIP_EVENTS_TOPIC,notEmpty" envDefault:"trip.events.v1"`
+	TripCommandsTopic    string        `env:"TRIP_COMMANDS_TOPIC,notEmpty" envDefault:"trip.commands.v1"`
+	TripCommandsDLQTopic string        `env:"TRIP_COMMANDS_DLQ_TOPIC,notEmpty" envDefault:"trip.commands.v1.dlq"`
+	ConsumerGroup        string        `env:"CONSUMER_GROUP,notEmpty" envDefault:"trip-service"`
+	ConsumerWorkers      int           `env:"CONSUMER_WORKERS" envDefault:"4" validate:"omitempty,gt=0"`
+	BrokerTimeout        time.Duration `env:"BROKER_TIMEOUT" envDefault:"2s" validate:"omitempty,gt=0"`
+	LagInterval          time.Duration `env:"CONSUMER_LAG_INTERVAL" envDefault:"10s" validate:"omitempty,gt=0"`
+	HTTPAddr             string        `env:"HTTP_ADDR,required,notEmpty" validate:"required"`
+	LogLevel             string        `env:"LOG_LEVEL,required,notEmpty" validate:"required,oneof=debug info warn error DEBUG INFO WARN ERROR"`
+	ShutdownTimeout      time.Duration `env:"SHUTDOWN_TIMEOUT,required" validate:"gt=0"`
+	IdempotencyTTL       time.Duration `env:"IDEMPOTENCY_TTL" envDefault:"24h" validate:"gt=0"`
 
 	DatabaseURL             string        `env:"DATABASE_URL,required,notEmpty" validate:"required,url"`
 	DatabaseMaxConns        int32         `env:"DATABASE_MAX_CONNS,required" validate:"gt=0"`
@@ -50,6 +61,15 @@ func Load() (*Config, error) {
 
 	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("validate config: %w", err)
+	}
+	if cfg.ConsumerWorkers < 1 || cfg.BrokerTimeout <= 0 || cfg.LagInterval <= 0 {
+		return nil, fmt.Errorf("CONSUMER_WORKERS, BROKER_TIMEOUT and CONSUMER_LAG_INTERVAL must be positive")
+	}
+	if cfg.PushTransport == "grpc" && cfg.PushGRPCAddr == "" {
+		return nil, fmt.Errorf("PUSH_GRPC_ADDR is required for grpc push")
+	}
+	if cfg.PushTransport == "http" && cfg.PushHTTPURL == "" {
+		return nil, fmt.Errorf("PUSH_HTTP_URL is required for http push")
 	}
 
 	return &cfg, nil

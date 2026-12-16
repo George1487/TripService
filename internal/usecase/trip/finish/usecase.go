@@ -41,7 +41,7 @@ func (u *Usecase) Execute(ctx context.Context, id uuid.UUID) (trip.Trip, error) 
 		}
 
 		previousStatus := currentTrip.Status
-		now := time.Now().UTC()
+		now := time.Now().UTC().Truncate(time.Microsecond)
 
 		if err := currentTrip.Finish(now); err != nil {
 			return err

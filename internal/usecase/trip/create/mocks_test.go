@@ -118,6 +118,20 @@ func (m *MocktxManager) EXPECT() *MocktxManagerMockRecorder {
 	return m.recorder
 }
 
+// AfterCommit mocks base method.
+func (m *MocktxManager) AfterCommit(ctx context.Context, fn func(context.Context)) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AfterCommit", ctx, fn)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// AfterCommit indicates an expected call of AfterCommit.
+func (mr *MocktxManagerMockRecorder) AfterCommit(ctx, fn any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AfterCommit", reflect.TypeOf((*MocktxManager)(nil).AfterCommit), ctx, fn)
+}
+
 // Do mocks base method.
 func (m *MocktxManager) Do(ctx context.Context, fn func(context.Context) error) error {
 	m.ctrl.T.Helper()
