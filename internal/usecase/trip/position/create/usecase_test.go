@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
-	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
 	"github.com/George1487/MalyginGeorge/internal/domain/trip"
@@ -79,7 +78,7 @@ func TestUsecase_Execute(t *testing.T) {
 				data: validData,
 				setup: func(m mocks, q *positions.Queue) {
 					var res string
-					q.Enqueue(activeTrip, trace.SpanContext{}, &res)
+					q.Enqueue(t.Context(), activeTrip, &res)
 
 					m.txManager.EXPECT().
 						Do(gomock.Any(), gomock.Any()).
@@ -104,7 +103,7 @@ func TestUsecase_Execute(t *testing.T) {
 					require.NoError(t, err)
 					require.Equal(t, expectedPosition, res)
 					var resEnq string
-					q.Enqueue(activeTrip, trace.SpanContext{}, &resEnq)
+					q.Enqueue(t.Context(), activeTrip, &resEnq)
 					require.Equal(t, "queued", resEnq)
 				},
 			},

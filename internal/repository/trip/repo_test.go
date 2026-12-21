@@ -4,45 +4,20 @@ package trip_test
 
 import (
 	"context"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
 	"github.com/George1487/MalyginGeorge/internal/domain/trip"
 	"github.com/George1487/MalyginGeorge/internal/infra/postgres/transaction"
 	triprepo "github.com/George1487/MalyginGeorge/internal/repository/trip"
+	"github.com/George1487/MalyginGeorge/internal/testenv"
 )
 
-func getTestPool(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		// #nosec G101 -- default local dev postgres connection string for test environment
-		dbURL = "postgres://tripgo:tripgo@localhost:23032/tripgo?sslmode=disable"
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	pool, err := pgxpool.New(ctx, dbURL)
-	require.NoError(t, err)
-
-	err = pool.Ping(ctx)
-	require.NoError(t, err, "database must be reachable for integration tests")
-
-	t.Cleanup(func() {
-		pool.Close()
-	})
-
-	return pool
-}
-
 func TestRepository_Save_and_Get(t *testing.T) {
-	pool := getTestPool(t)
+	pool := testenv.Postgres(t, "../../../migrations")
 	repo := triprepo.New(pool)
 	ctx := context.Background()
 
@@ -84,7 +59,7 @@ func TestRepository_Save_and_Get(t *testing.T) {
 }
 
 func TestRepository_Update(t *testing.T) {
-	pool := getTestPool(t)
+	pool := testenv.Postgres(t, "../../../migrations")
 	repo := triprepo.New(pool)
 	ctx := context.Background()
 
@@ -126,7 +101,7 @@ func TestRepository_Update(t *testing.T) {
 }
 
 func TestRepository_Transaction_Rollback_On_History_Error(t *testing.T) {
-	pool := getTestPool(t)
+	pool := testenv.Postgres(t, "../../../migrations")
 	repo := triprepo.New(pool)
 	txManager := transaction.NewPgxTxManager(pool)
 	ctx := context.Background()
@@ -179,7 +154,7 @@ func TestRepository_Transaction_Rollback_On_History_Error(t *testing.T) {
 }
 
 func TestRepository_GetTripsSurvey(t *testing.T) {
-	pool := getTestPool(t)
+	pool := testenv.Postgres(t, "../../../migrations")
 	repo := triprepo.New(pool)
 	ctx := context.Background()
 

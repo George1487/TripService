@@ -55,7 +55,7 @@ func (txm *PgxTxManager) Do(ctx context.Context, fn func(ctx context.Context) er
 	defer func() {
 		p := recover()
 		if p != nil {
-			rollbackCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 			defer cancel()
 			_ = tr.Rollback(rollbackCtx)
 			panic(p)

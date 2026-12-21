@@ -74,7 +74,7 @@ loop:
 				}
 				for i, trip := range trips {
 					var result string
-					s.queue.Enqueue(trip, scanSpan.SpanContext(), &result)
+					s.queue.Enqueue(scanCtx, trip, &result)
 					if s.metrics != nil {
 						s.metrics.StaleCheck(scanCtx, result)
 						if result == staleCheckResultQueued {

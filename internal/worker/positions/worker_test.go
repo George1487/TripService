@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
 	"github.com/George1487/MalyginGeorge/internal/domain/trip"
@@ -72,7 +71,7 @@ func TestWorkerPool_Start(t *testing.T) {
 				runAction: func(q *positions.Queue, trips []trip.Trip) {
 					for _, tr := range trips[:2] {
 						var res string
-						q.Enqueue(tr, trace.SpanContext{}, &res)
+						q.Enqueue(t.Context(), tr, &res)
 					}
 				},
 			},
@@ -101,7 +100,7 @@ func TestWorkerPool_Start(t *testing.T) {
 				},
 				runAction: func(q *positions.Queue, trips []trip.Trip) {
 					var res string
-					q.Enqueue(trips[0], trace.SpanContext{}, &res)
+					q.Enqueue(t.Context(), trips[0], &res)
 					q.Delete(trips[0].ID)
 				},
 			},
@@ -147,7 +146,7 @@ func TestWorkerPool_Start(t *testing.T) {
 				runAction: func(q *positions.Queue, trips []trip.Trip) {
 					for _, tr := range trips[:2] {
 						var res string
-						q.Enqueue(tr, trace.SpanContext{}, &res)
+						q.Enqueue(t.Context(), tr, &res)
 					}
 				},
 			},

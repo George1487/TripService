@@ -1,4 +1,4 @@
-//go:generate mockgen -source ${GOFILE} -destination mocks_test.go -package ${GOPACKAGE}_test
+//go:generate go tool mockgen -source ${GOFILE} -destination mocks_test.go -package ${GOPACKAGE}_test
 package finish
 
 import (
@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/George1487/MalyginGeorge/internal/domain/trip"
+	"github.com/George1487/MalyginGeorge/internal/model"
 )
 
 type (
@@ -19,8 +20,13 @@ type (
 		AddTransition(ctx context.Context, tripID uuid.UUID, fromStatus *trip.Status, toStatus trip.Status, reason *string) error
 	}
 
+	outboxRepository interface {
+		Enqueue(ctx context.Context, event model.TripCompletedEvent) error
+	}
+
 	txManager interface {
 		Do(ctx context.Context, fn func(ctx context.Context) error) error
+		AfterCommit(ctx context.Context, fn func(context.Context)) error
 	}
 
 	metricsRecorder interface {

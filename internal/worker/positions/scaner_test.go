@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
@@ -160,7 +161,7 @@ func TestScaner_Run(t *testing.T) {
 				},
 				advance: func(clock *clockwork.FakeClock) {
 					clock.Advance(30 * time.Second)
-					time.Sleep(20 * time.Millisecond)
+					synctest.Wait()
 					clock.Advance(30 * time.Second)
 				},
 			},
@@ -197,43 +198,40 @@ func TestScaner_Run(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			ctrl := gomock.NewController(t)
-			m := mocks{
-				repo:    NewMockTripSurveyRepository(ctrl),
-				metrics: NewMockscannerMetrics(ctrl),
-			}
+			synctest.Test(t, func(t *testing.T) {
+				ctrl := gomock.NewController(t)
+				m := mocks{
+					repo:    NewMockTripSurveyRepository(ctrl),
+					metrics: NewMockscannerMetrics(ctrl),
+				}
 
-			mu := &sync.Mutex{}
-			q := positions.NewQueue(tt.in.queueSize, mu)
-			tt.in.setup(m, q)
+				mu := &sync.Mutex{}
+				q := positions.NewQueue(tt.in.queueSize, mu)
+				tt.in.setup(m, q)
 
-			fakeClock := clockwork.NewFakeClock()
-			ticker := fakeClock.NewTicker(30 * time.Second)
-			logger := slog.Default()
+				fakeClock := clockwork.NewFakeClock()
+				ticker := fakeClock.NewTicker(30 * time.Second)
+				logger := slog.Default()
 
-			scaner := positions.New(m.repo, ticker, m.metrics, logger, q)
+				scaner := positions.New(m.repo, ticker, m.metrics, logger, q)
 
-			ctx, cancel := context.WithCancel(context.Background())
-			errCh := make(chan error, 1)
-			batchSize := tt.in.batchSize
-			if batchSize == 0 {
-				batchSize = 10
-			}
-			go func() {
-				errCh <- scaner.Run(ctx, 30*time.Second, 60*time.Second, batchSize)
-			}()
+				ctx, cancel := context.WithCancel(context.Background())
+				errCh := make(chan error, 1)
+				go func() {
+					errCh <- scaner.Run(ctx, 30*time.Second, 60*time.Second, tt.in.batchSize)
+				}()
 
-			require.NoError(t, fakeClock.BlockUntilContext(ctx, 1))
-			tt.in.advance(fakeClock)
+				synctest.Wait()
+				tt.in.advance(fakeClock)
 
-			time.Sleep(50 * time.Millisecond)
-			cancel()
-			err := <-errCh
+				synctest.Wait()
+				cancel()
+				err := <-errCh
 
-			tt.out.assert(t, q, err)
+				tt.out.assert(t, q, err)
+			})
 		})
 	}
 }

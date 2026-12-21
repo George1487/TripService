@@ -23,6 +23,8 @@ type Config struct {
 	ConsumerGroup        string        `env:"CONSUMER_GROUP,notEmpty" envDefault:"trip-service"`
 	ConsumerWorkers      int           `env:"CONSUMER_WORKERS" envDefault:"4" validate:"omitempty,gt=0"`
 	BrokerTimeout        time.Duration `env:"BROKER_TIMEOUT" envDefault:"2s" validate:"omitempty,gt=0"`
+	OutboxPollInterval   time.Duration `env:"OUTBOX_POLL_INTERVAL" envDefault:"1s" validate:"gt=0"`
+	OutboxBatchSize      int           `env:"OUTBOX_BATCH_SIZE" envDefault:"100" validate:"gt=0"`
 	LagInterval          time.Duration `env:"CONSUMER_LAG_INTERVAL" envDefault:"10s" validate:"omitempty,gt=0"`
 	HTTPAddr             string        `env:"HTTP_ADDR,required,notEmpty" validate:"required"`
 	LogLevel             string        `env:"LOG_LEVEL,required,notEmpty" validate:"required,oneof=debug info warn error DEBUG INFO WARN ERROR"`
@@ -49,6 +51,17 @@ type Config struct {
 	PositionScanBatchSize int           `env:"POSITION_SCAN_BATCH_SIZE" envDefault:"100" validate:"gt=0"`
 	PushHTTPURL           string        `env:"PUSH_HTTP_URL" validate:"omitempty,url"`
 	PushRequestTimeout    time.Duration `env:"PUSH_REQUEST_TIMEOUT" envDefault:"1s" validate:"gt=0"`
+
+	PushRetryMaxAttempts   int           `env:"PUSH_RETRY_MAX_ATTEMPTS" envDefault:"3" validate:"gt=0"`
+	PushBackoffInitial     time.Duration `env:"PUSH_BACKOFF_INITIAL" envDefault:"100ms" validate:"gt=0"`
+	PushBackoffMax         time.Duration `env:"PUSH_BACKOFF_MAX" envDefault:"2s" validate:"gtefield=PushBackoffInitial"`
+	PushBackoffMultiplier  float64       `env:"PUSH_BACKOFF_MULTIPLIER" envDefault:"2.0" validate:"gte=1"`
+	PushBackoffJitter      float64       `env:"PUSH_BACKOFF_JITTER" envDefault:"0.2" validate:"gte=0,lte=1"`
+	PushRateLimitRPS       float64       `env:"PUSH_RATE_LIMIT_RPS" envDefault:"20" validate:"gt=0"`
+	PushRateLimitBurst     int           `env:"PUSH_RATE_LIMIT_BURST" envDefault:"40" validate:"gt=0"`
+	PushCBFailureThreshold int           `env:"PUSH_CB_FAILURE_THRESHOLD" envDefault:"5" validate:"gt=0"`
+	PushCBOpenTimeout      time.Duration `env:"PUSH_CB_OPEN_TIMEOUT" envDefault:"10s" validate:"gt=0"`
+	PushCBSuccessThreshold int           `env:"PUSH_CB_SUCCESS_THRESHOLD" envDefault:"2" validate:"gt=0"`
 }
 
 func Load() (*Config, error) {

@@ -3,27 +3,22 @@
 package tripcommands_test
 
 import (
-	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
-	"fmt"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
-	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/ory/dockertest/v3"
 	"github.com/ory/dockertest/v3/docker"
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/twmb/franz-go/pkg/kadm"
@@ -39,63 +34,32 @@ import (
 	"github.com/George1487/MalyginGeorge/internal/infra/telemetry"
 	"github.com/George1487/MalyginGeorge/internal/model"
 	"github.com/George1487/MalyginGeorge/internal/repository/commands"
+	outboxrepo "github.com/George1487/MalyginGeorge/internal/repository/outbox"
 	triprepo "github.com/George1487/MalyginGeorge/internal/repository/trip"
+	"github.com/George1487/MalyginGeorge/internal/resilience"
+	"github.com/George1487/MalyginGeorge/internal/testenv"
 	"github.com/George1487/MalyginGeorge/internal/usecase/trip/create"
 	"github.com/George1487/MalyginGeorge/internal/usecase/trip/finish"
+	"github.com/George1487/MalyginGeorge/internal/worker/outbox"
 )
 
 type testEnvironment struct {
 	db     *pgxpool.Pool
 	broker string
+	pause  func(*testing.T) func()
 }
 
 func startEnvironment(t *testing.T) testEnvironment {
 	t.Helper()
-	pool, err := dockertest.NewPool("")
-	require.NoError(t, err)
-	require.NoError(t, pool.Client.Ping())
-	pool.MaxWait = time.Minute
-	run := func(opts *dockertest.RunOptions) *dockertest.Resource {
-		t.Helper()
-		resource, runErr := pool.RunWithOptions(opts, func(cfg *docker.HostConfig) {
-			cfg.AutoRemove = true
-			cfg.RestartPolicy = docker.RestartPolicy{Name: "no"}
-		})
-		require.NoError(t, runErr)
-		t.Cleanup(func() { require.NoError(t, pool.Purge(resource)) })
-		return resource
-	}
-	postgres := run(&dockertest.RunOptions{
-		Repository: "postgres", Tag: "17-alpine",
-		Env: []string{"POSTGRES_USER=tripgo", "POSTGRES_PASSWORD=tripgo", "POSTGRES_DB=tripgo"},
-		PortBindings: map[docker.Port][]docker.PortBinding{
-			"5432/tcp": {{HostIP: "127.0.0.1", HostPort: ""}},
-		},
-	})
-	dbURL := fmt.Sprintf("postgres://tripgo:tripgo@%s/tripgo?sslmode=disable", postgres.GetHostPort("5432/tcp"))
-	db, err := pgxpool.New(t.Context(), dbURL)
-	require.NoError(t, err)
-	t.Cleanup(db.Close)
-	require.NoError(t, pool.Retry(func() error {
-		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-		defer cancel()
-		return db.Ping(ctx)
-	}))
-	migrationsDB, err := sql.Open("pgx", dbURL)
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, migrationsDB.Close()) })
-	provider, err := goose.NewProvider(goose.DialectPostgres, migrationsDB, os.DirFS("../../../migrations"))
-	require.NoError(t, err)
-	_, err = provider.Up(t.Context())
-	require.NoError(t, err)
-
+	db := testenv.Postgres(t, "../../../migrations")
+	pool := testenv.Docker(t)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	_, port, err := net.SplitHostPort(listener.Addr().String())
 	require.NoError(t, err)
 	require.NoError(t, listener.Close())
 	brokerAddr := net.JoinHostPort("127.0.0.1", port)
-	run(&dockertest.RunOptions{
+	redpanda := testenv.Run(t, pool, &dockertest.RunOptions{
 		Repository: "redpandadata/redpanda", Tag: "v24.3.9",
 		Cmd: []string{
 			"redpanda", "start", "--mode", "dev-container", "--smp", "1", "--memory", "512M",
@@ -115,7 +79,14 @@ func startEnvironment(t *testing.T) testEnvironment {
 		defer cancel()
 		return client.Ping(ctx)
 	}))
-	return testEnvironment{db: db, broker: brokerAddr}
+	pause := func(t *testing.T) func() {
+		t.Helper()
+		require.NoError(t, pool.Client.PauseContainer(redpanda.Container.ID))
+		resume := sync.OnceFunc(func() { require.NoError(t, pool.Client.UnpauseContainer(redpanda.Container.ID)) })
+		t.Cleanup(resume)
+		return resume
+	}
+	return testEnvironment{db: db, broker: brokerAddr, pause: pause}
 }
 
 type testConsumer struct {
@@ -123,7 +94,6 @@ type testConsumer struct {
 	cfg    *config.Config
 	client *kgo.Client
 	admin  *kadm.Client
-	broker *kafka.Broker
 }
 
 func startConsumer(t *testing.T, env testEnvironment) testConsumer {
@@ -147,7 +117,7 @@ func startConsumer(t *testing.T, env testEnvironment) testConsumer {
 	}
 	metrics, err := telemetry.NewTransportMetrics()
 	require.NoError(t, err)
-	broker, err := kafka.New(cfg, metrics)
+	broker, err := kafka.New(cfg, metrics, resilience.NewRetrier(3, 100*time.Millisecond, 2*time.Second, 2, 0))
 	require.NoError(t, err)
 	t.Cleanup(broker.Client.Close)
 	repo := triprepo.New(env.db)
@@ -174,7 +144,7 @@ func startConsumer(t *testing.T, env testEnvironment) testConsumer {
 			<-done
 		}
 	})
-	return testConsumer{env: env, cfg: cfg, client: client, admin: admin, broker: broker}
+	return testConsumer{env: env, cfg: cfg, client: client, admin: admin}
 }
 
 func (c testConsumer) publish(t *testing.T, key, body []byte, headers ...kgo.RecordHeader) *kgo.Record {
@@ -369,80 +339,113 @@ func TestConsumer_Run(t *testing.T) {
 		require.Equal(t, 1, count)
 	})
 
-	t.Run("finish publishes completion event", func(t *testing.T) {
-		consumer := startConsumer(t, env)
-		commandID := uuid.New()
-		data := model.CreateTripData{UserID: uuid.New(), DriverID: uuid.New(), Price: 500}
-		r := consumer.publish(t, []byte(data.DriverID.String()), commandBody(t, commandID, data))
-		consumer.waitCommit(t, r)
-		id := consumer.assertTrip(t, commandID, data)
-		repo := triprepo.New(env.db)
-		uc := finish.PublishingUsecase{
-			Finish: finish.New(repo, repo, transaction.NewPgxTxManager(env.db), nil),
-			Events: kafka.NewCompletionPublisher(consumer.broker, consumer.cfg.TripEventsTopic, slog.Default()),
-		}
+	t.Run("transactional outbox", func(t *testing.T) { testOutbox(t, env) })
+}
 
-		completed, err := uc.Execute(t.Context(), id)
-		require.NoError(t, err)
-		record := consumer.readTopic(t, consumer.cfg.TripEventsTopic)
-		require.Equal(t, []byte(id.String()), record.Key)
-		var event kafka.TripCompletedEvent
-		require.NoError(t, json.Unmarshal(record.Value, &event))
-		require.Equal(t, id, event.TripID)
-		require.Equal(t, completed.UserID, event.UserID)
-		require.Equal(t, completed.DriverID, event.DriverID)
-		require.Equal(t, completed.Price, event.Price)
-		require.True(t, completed.StartedAt.Equal(event.StartedAt))
-		require.True(t, completed.FinishedAt.Equal(event.FinishedAt))
-		headers := make(map[string]string)
-		for _, header := range record.Headers {
-			headers[header.Key] = string(header.Value)
-		}
-		require.Equal(t, map[string]string{
-			"event_type": "trip.completed", "event_id": event.EventID.String(), "content-type": "application/json",
-		}, headers)
-	})
+func testOutbox(t *testing.T, env testEnvironment) {
+	t.Helper()
+	type in struct {
+		setup func(*testing.T) func()
+	}
+	type out struct {
+		afterPoll func(*testing.T, uuid.UUID, func())
+		attempts  int
+	}
+	tests := []struct {
+		name string
+		in   in
+		out  out
+	}{
+		{
+			name: "finish publishes completion event",
+			in:   in{setup: func(*testing.T) func() { return func() {} }},
+			out:  out{afterPoll: func(*testing.T, uuid.UUID, func()) {}},
+		},
+		{
+			name: "HTTP 200 while broker paused and delivery after recovery",
+			in:   in{setup: env.pause},
+			out: out{attempts: 1, afterPoll: func(t *testing.T, id uuid.UUID, recoverBroker func()) {
+				var deferred bool
+				require.NoError(t, env.db.QueryRow(t.Context(), `
+                    SELECT published_at IS NULL AND attempts=1 AND length(last_error)>0 AND next_attempt_at>now()
+                    FROM outbox_events WHERE id=$1`, id).Scan(&deferred))
+				require.True(t, deferred)
+				recoverBroker()
+				// Advance the persisted retry schedule without sleeping.
+				_, err := env.db.Exec(t.Context(), "UPDATE outbox_events SET next_attempt_at=now() WHERE id=$1", id)
+				require.NoError(t, err)
+			}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			consumer := startConsumer(t, env)
+			commandID := uuid.New()
+			data := model.CreateTripData{UserID: uuid.New(), DriverID: uuid.New(), Price: 500}
+			r := consumer.publish(t, []byte(data.DriverID.String()), commandBody(t, commandID, data))
+			consumer.waitCommit(t, r)
+			id := consumer.assertTrip(t, commandID, data)
+			repo := triprepo.New(env.db)
+			tx := transaction.NewPgxTxManager(env.db)
+			store := outboxrepo.New(env.db)
+			uc := finish.New(repo, repo, store, tx, nil)
+			metrics, err := telemetry.NewTransportMetrics()
+			require.NoError(t, err)
+			cfg := *consumer.cfg
+			cfg.BrokerTimeout = time.Second
+			retry := resilience.NewRetrier(3, time.Minute, time.Minute, 2, 0)
+			broker, err := kafka.New(&cfg, metrics, retry)
+			require.NoError(t, err)
+			t.Cleanup(broker.Client.Close)
+			worker := outbox.New(store, tx, kafka.NewEventPublisher(broker, cfg.TripEventsTopic), retry.Delay, metrics, slog.Default(), 10, 5*time.Second)
 
-	t.Run("publish error keeps completed trip and HTTP 200", func(t *testing.T) {
-		consumer := startConsumer(t, env)
-		commandID := uuid.New()
-		data := model.CreateTripData{UserID: uuid.New(), DriverID: uuid.New(), Price: 500}
-		r := consumer.publish(t, []byte(data.DriverID.String()), commandBody(t, commandID, data))
-		consumer.waitCommit(t, r)
-		id := consumer.assertTrip(t, commandID, data)
+			resume := tt.in.setup(t)
+			recorder := httptest.NewRecorder()
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/trips/"+id.String()+"/finish", nil)
+			finishhandler.New(uc).Handle(recorder, request, id)
+			require.Equal(t, http.StatusOK, recorder.Code)
+			var response api.Trip
+			require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &response))
+			require.Equal(t, id, response.Id)
+			require.Equal(t, api.Completed, response.Status)
+			completed, err := repo.GetTrip(t.Context(), id)
+			require.NoError(t, err)
+			require.Equal(t, trip.StatusCompleted, completed.Status)
+			require.NotNil(t, completed.FinishedAt)
+			var eventID uuid.UUID
+			var payload []byte
+			require.NoError(t, env.db.QueryRow(t.Context(), `
+                SELECT id,payload FROM outbox_events
+                WHERE aggregate_type='trip' AND aggregate_id=$1 AND published_at IS NULL AND attempts=0`, id).Scan(&eventID, &payload))
 
-		listener, err := net.Listen("tcp", "127.0.0.1:0")
-		require.NoError(t, err)
-		unavailable := listener.Addr().String()
-		require.NoError(t, listener.Close())
-		cfg := *consumer.cfg
-		cfg.BrokerBrokers, cfg.BrokerTimeout = []string{unavailable}, time.Second
-		metrics, err := telemetry.NewTransportMetrics()
-		require.NoError(t, err)
-		broker, err := kafka.New(&cfg, metrics)
-		require.NoError(t, err)
-		t.Cleanup(broker.Client.Close)
-		var logs bytes.Buffer
-		repo := triprepo.New(env.db)
-		uc := finish.PublishingUsecase{
-			Finish: finish.New(repo, repo, transaction.NewPgxTxManager(env.db), nil),
-			Events: kafka.NewCompletionPublisher(broker, cfg.TripEventsTopic, slog.New(slog.NewJSONHandler(&logs, nil))),
-		}
-		recorder := httptest.NewRecorder()
-		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/trips/"+id.String()+"/finish", nil)
-
-		finishhandler.New(uc).Handle(recorder, request, id)
-
-		require.Equal(t, http.StatusOK, recorder.Code)
-		var response api.Trip
-		require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &response))
-		require.Equal(t, id, response.Id)
-		require.Equal(t, api.Completed, response.Status)
-		stored, err := repo.GetTrip(t.Context(), id)
-		require.NoError(t, err)
-		require.Equal(t, trip.StatusCompleted, stored.Status)
-		require.NotNil(t, stored.FinishedAt)
-		require.Contains(t, logs.String(), `"level":"ERROR"`)
-		require.Contains(t, logs.String(), "failed to publish trip completion")
-	})
+			require.NoError(t, worker.Poll(t.Context()))
+			tt.out.afterPoll(t, eventID, resume)
+			require.NoError(t, worker.Poll(t.Context()))
+			var attempts int
+			require.NoError(t, env.db.QueryRow(t.Context(), `
+                SELECT attempts FROM outbox_events WHERE id=$1 AND published_at IS NOT NULL AND last_error IS NULL`, eventID).Scan(&attempts))
+			require.Equal(t, tt.out.attempts, attempts)
+			record := consumer.readTopic(t, cfg.TripEventsTopic)
+			require.Equal(t, payload, record.Value)
+			require.Equal(t, []byte(id.String()), record.Key)
+			var event model.TripCompletedEvent
+			require.NoError(t, json.Unmarshal(record.Value, &event))
+			require.Equal(t, eventID, event.EventID)
+			require.Equal(t, "trip.completed", event.EventType)
+			require.Equal(t, id, event.TripID)
+			require.Equal(t, completed.UserID, event.UserID)
+			require.Equal(t, completed.DriverID, event.DriverID)
+			require.Equal(t, completed.Price, event.Price)
+			require.True(t, completed.StartedAt.Equal(event.StartedAt))
+			require.True(t, completed.FinishedAt.Equal(event.FinishedAt))
+			require.True(t, event.OccurredAt.Equal(event.FinishedAt))
+			headers := make(map[string]string)
+			for _, header := range record.Headers {
+				headers[header.Key] = string(header.Value)
+			}
+			require.Equal(t, map[string]string{
+				"event_type": "trip.completed", "event_id": eventID.String(), "content-type": "application/json",
+			}, headers)
+		})
+	}
 }

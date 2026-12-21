@@ -90,7 +90,8 @@ func (q *Queue) SetObservability(metrics scannerMetrics, logger *slog.Logger) {
 	q.logger = logger
 }
 
-func (q *Queue) Enqueue(t trip.Trip, spanCtx trace.SpanContext, result *string) {
+func (q *Queue) Enqueue(ctx context.Context, t trip.Trip, result *string) {
+	spanCtx := trace.SpanContextFromContext(ctx)
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
@@ -127,10 +128,10 @@ func (q *Queue) Enqueue(t trip.Trip, spanCtx trace.SpanContext, result *string) 
 		delete(q.status, evicted.Trip.ID)
 
 		if q.metrics != nil {
-			q.metrics.StaleCheck(context.Background(), staleCheckResultDropped)
+			q.metrics.StaleCheck(ctx, staleCheckResultDropped)
 		}
 		if q.logger != nil {
-			q.logger.Warn("position request queue is full, trip evicted", slog.String("trip_id", evicted.Trip.ID.String()))
+			q.logger.WarnContext(ctx, "position request queue is full, trip evicted", slog.String("trip_id", evicted.Trip.ID.String()))
 		}
 
 		task := &Task{Trip: t, SpanContext: spanCtx, seq: q.seqCounter}

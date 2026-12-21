@@ -30,11 +30,15 @@ func NewGRPC(addr string, timeout time.Duration, metrics *telemetry.TransportMet
 }
 func (g *GRPCGateway) Close() error { return g.conn.Close() }
 func (g *GRPCGateway) RequestPosition(ctx context.Context, driverID, tripID uuid.UUID) error {
+	return g.send(ctx, uuid.NewString(), driverID, tripID)
+}
+
+func (g *GRPCGateway) send(ctx context.Context, requestID string, driverID, tripID uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(ctx, g.timeout)
 	defer cancel()
 	start := time.Now()
 	_, err := g.client.SendPush(ctx, &pb.SendPushRequest{
-		RequestId: uuid.NewString(), RecipientId: driverID.String(),
+		RequestId: requestID, RecipientId: driverID.String(),
 		Kind: pb.PushKind_PUSH_KIND_REQUEST_POSITION,
 		Data: map[string]string{"trip_id": tripID.String()},
 	})

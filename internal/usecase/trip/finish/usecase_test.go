@@ -20,6 +20,7 @@ func TestUsecase_Execute(t *testing.T) {
 	type mocks struct {
 		tripRepo        *MocktripRepository
 		tripHistoryRepo *MocktripHistoryRepository
+		outbox          *MockoutboxRepository
 		txManager       *MocktxManager
 		metrics         *MockmetricsRecorder
 	}
@@ -86,6 +87,12 @@ func TestUsecase_Execute(t *testing.T) {
 					m.tripHistoryRepo.EXPECT().
 						AddTransition(gomock.Any(), tripID, gomock.Any(), trip.StatusCompleted, nil).
 						Return(nil)
+					m.outbox.EXPECT().Enqueue(gomock.Any(), gomock.Any()).Return(nil)
+					m.txManager.EXPECT().AfterCommit(gomock.Any(), gomock.Any()).
+						DoAndReturn(func(ctx context.Context, fn func(context.Context)) error {
+							fn(ctx)
+							return nil
+						})
 					m.metrics.EXPECT().
 						TripCompleted(gomock.Any())
 				},
@@ -96,6 +103,26 @@ func TestUsecase_Execute(t *testing.T) {
 					require.Equal(t, finishedTrip(), res)
 				},
 			},
+		},
+		{
+			name: "outbox insert error",
+			in: in{
+				ctx: context.Background(), id: tripID,
+				setup: func(m mocks) {
+					m.txManager.EXPECT().Do(gomock.Any(), gomock.Any()).
+						DoAndReturn(func(ctx context.Context, fn func(context.Context) error) error {
+							return fn(ctx)
+						})
+					m.tripRepo.EXPECT().GetTripForUpdate(gomock.Any(), tripID).Return(activeTrip, nil)
+					m.tripRepo.EXPECT().Update(gomock.Any(), finishedTrip()).Return(nil)
+					m.tripHistoryRepo.EXPECT().AddTransition(gomock.Any(), tripID, gomock.Any(), trip.StatusCompleted, nil).Return(nil)
+					m.outbox.EXPECT().Enqueue(gomock.Any(), gomock.Any()).Return(errors.New("outbox unavailable"))
+				},
+			},
+			out: out{assert: func(t *testing.T, res trip.Trip, err error) {
+				require.ErrorContains(t, err, "outbox unavailable")
+				require.Empty(t, res)
+			}},
 		},
 		{
 			name: "trip not found",
@@ -232,12 +259,13 @@ func TestUsecase_Execute(t *testing.T) {
 				m := mocks{
 					tripRepo:        NewMocktripRepository(ctrl),
 					tripHistoryRepo: NewMocktripHistoryRepository(ctrl),
+					outbox:          NewMockoutboxRepository(ctrl),
 					txManager:       NewMocktxManager(ctrl),
 					metrics:         NewMockmetricsRecorder(ctrl),
 				}
 				tt.in.setup(m)
 
-				uc := finish.New(m.tripRepo, m.tripHistoryRepo, m.txManager, m.metrics)
+				uc := finish.New(m.tripRepo, m.tripHistoryRepo, m.outbox, m.txManager, m.metrics)
 				res, err := uc.Execute(tt.in.ctx, tt.in.id)
 
 				tt.out.assert(t, res, err)

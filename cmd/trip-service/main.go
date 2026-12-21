@@ -57,6 +57,11 @@ func run() error {
 	}()
 	consumerDone := make(chan struct{})
 	go func() { defer close(consumerDone); c.Consumer.Run(pollCtx, workCtx) }()
+	outboxDone := make(chan struct{})
+	go func() {
+		defer close(outboxDone)
+		c.Outbox.Run(pollCtx, workCtx, cfg.OutboxPollInterval)
+	}()
 	failures := make(chan error, 2)
 	go func() { failures <- c.GRPCServer.Serve(listener) }()
 	go func() { failures <- c.HTTPServer.ListenAndServe() }()
@@ -78,6 +83,7 @@ func run() error {
 		<-scannerDone
 		c.WorkerPool.Wait()
 		<-consumerDone
+		<-outboxDone
 		done <- errors.Join(httpErr, c.Shutdown(shutdownCtx))
 	}()
 	select {
