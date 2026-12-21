@@ -5,46 +5,21 @@ package position_test
 import (
 	"context"
 	"errors"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
 	"github.com/George1487/MalyginGeorge/internal/domain/trip"
 	"github.com/George1487/MalyginGeorge/internal/infra/postgres/transaction"
 	triprepo "github.com/George1487/MalyginGeorge/internal/repository/trip"
 	posrepo "github.com/George1487/MalyginGeorge/internal/repository/trip/position"
+	"github.com/George1487/MalyginGeorge/internal/testenv"
 )
 
-func getTestPool(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		// #nosec G101 -- default local dev postgres connection string for test environment
-		dbURL = "postgres://tripgo:tripgo@localhost:23032/tripgo?sslmode=disable"
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	pool, err := pgxpool.New(ctx, dbURL)
-	require.NoError(t, err)
-
-	err = pool.Ping(ctx)
-	require.NoError(t, err, "database must be reachable for integration tests")
-
-	t.Cleanup(func() {
-		pool.Close()
-	})
-
-	return pool
-}
-
 func TestPositionRepository_AddPosition_and_UpdateLastPositionAt(t *testing.T) {
-	pool := getTestPool(t)
+	pool := testenv.Postgres(t, "../../../../migrations")
 	tripRepository := triprepo.New(pool)
 	positionRepository := posrepo.New(pool)
 	ctx := context.Background()
@@ -124,7 +99,7 @@ func TestPositionRepository_AddPosition_and_UpdateLastPositionAt(t *testing.T) {
 }
 
 func TestPositionRepository_Transaction_Rollback(t *testing.T) {
-	pool := getTestPool(t)
+	pool := testenv.Postgres(t, "../../../../migrations")
 	tripRepository := triprepo.New(pool)
 	positionRepository := posrepo.New(pool)
 	txManager := transaction.NewPgxTxManager(pool)

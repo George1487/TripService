@@ -6,7 +6,6 @@
 //	mockgen -source contract.go -destination mocks_test.go -package get_test
 //
 
-// Package get_test is a generated GoMock package.
 package get_test
 
 import (
@@ -18,31 +17,26 @@ import (
 	gomock "go.uber.org/mock/gomock"
 )
 
-// MocktripPositionRepository is a mock of tripPositionRepository interface.
 type MocktripPositionRepository struct {
 	ctrl     *gomock.Controller
 	recorder *MocktripPositionRepositoryMockRecorder
 	isgomock struct{}
 }
 
-// MocktripPositionRepositoryMockRecorder is the mock recorder for MocktripPositionRepository.
 type MocktripPositionRepositoryMockRecorder struct {
 	mock *MocktripPositionRepository
 }
 
-// NewMocktripPositionRepository creates a new mock instance.
 func NewMocktripPositionRepository(ctrl *gomock.Controller) *MocktripPositionRepository {
 	mock := &MocktripPositionRepository{ctrl: ctrl}
 	mock.recorder = &MocktripPositionRepositoryMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MocktripPositionRepository) EXPECT() *MocktripPositionRepositoryMockRecorder {
 	return m.recorder
 }
 
-// GetPositions mocks base method.
 func (m *MocktripPositionRepository) GetPositions(ctx context.Context, id uuid.UUID) ([]trip.Position, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetPositions", ctx, id)
@@ -51,37 +45,31 @@ func (m *MocktripPositionRepository) GetPositions(ctx context.Context, id uuid.U
 	return ret0, ret1
 }
 
-// GetPositions indicates an expected call of GetPositions.
 func (mr *MocktripPositionRepositoryMockRecorder) GetPositions(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPositions", reflect.TypeOf((*MocktripPositionRepository)(nil).GetPositions), ctx, id)
 }
 
-// MocktxManager is a mock of txManager interface.
 type MocktxManager struct {
 	ctrl     *gomock.Controller
 	recorder *MocktxManagerMockRecorder
 	isgomock struct{}
 }
 
-// MocktxManagerMockRecorder is the mock recorder for MocktxManager.
 type MocktxManagerMockRecorder struct {
 	mock *MocktxManager
 }
 
-// NewMocktxManager creates a new mock instance.
 func NewMocktxManager(ctrl *gomock.Controller) *MocktxManager {
 	mock := &MocktxManager{ctrl: ctrl}
 	mock.recorder = &MocktxManagerMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MocktxManager) EXPECT() *MocktxManagerMockRecorder {
 	return m.recorder
 }
 
-// Do mocks base method.
 func (m *MocktxManager) Do(ctx context.Context, fn func(context.Context) error) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Do", ctx, fn)
@@ -89,37 +77,31 @@ func (m *MocktxManager) Do(ctx context.Context, fn func(context.Context) error) 
 	return ret0
 }
 
-// Do indicates an expected call of Do.
 func (mr *MocktxManagerMockRecorder) Do(ctx, fn any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Do", reflect.TypeOf((*MocktxManager)(nil).Do), ctx, fn)
 }
 
-// MocktripRepository is a mock of tripRepository interface.
 type MocktripRepository struct {
 	ctrl     *gomock.Controller
 	recorder *MocktripRepositoryMockRecorder
 	isgomock struct{}
 }
 
-// MocktripRepositoryMockRecorder is the mock recorder for MocktripRepository.
 type MocktripRepositoryMockRecorder struct {
 	mock *MocktripRepository
 }
 
-// NewMocktripRepository creates a new mock instance.
 func NewMocktripRepository(ctrl *gomock.Controller) *MocktripRepository {
 	mock := &MocktripRepository{ctrl: ctrl}
 	mock.recorder = &MocktripRepositoryMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MocktripRepository) EXPECT() *MocktripRepositoryMockRecorder {
 	return m.recorder
 }
 
-// GetTrip mocks base method.
 func (m *MocktripRepository) GetTrip(ctx context.Context, id uuid.UUID) (trip.Trip, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetTrip", ctx, id)
@@ -128,7 +110,6 @@ func (m *MocktripRepository) GetTrip(ctx context.Context, id uuid.UUID) (trip.Tr
 	return ret0, ret1
 }
 
-// GetTrip indicates an expected call of GetTrip.
 func (mr *MocktripRepositoryMockRecorder) GetTrip(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTrip", reflect.TypeOf((*MocktripRepository)(nil).GetTrip), ctx, id)

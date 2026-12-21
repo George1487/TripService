@@ -26,8 +26,6 @@ func effectiveTime(t trip.Trip) time.Time {
 	return t.StartedAt
 }
 
-// taskHeap implements heap.Interface for min-heap ordered by effectiveTime.
-// Trips that have been silent the longest (earliest effectiveTime) are at the top.
 type taskHeap []*Task
 
 func (h taskHeap) Len() int { return len(h) }
@@ -92,11 +90,11 @@ func (q *Queue) SetObservability(metrics scannerMetrics, logger *slog.Logger) {
 	q.logger = logger
 }
 
-func (q *Queue) Enqueue(t trip.Trip, spanCtx trace.SpanContext, result *string) {
+func (q *Queue) Enqueue(ctx context.Context, t trip.Trip, result *string) {
+	spanCtx := trace.SpanContextFromContext(ctx)
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
-	// 1. Дедупликация: поездка уже в очереди
 	if _, exists := q.status[t.ID]; exists {
 		*result = staleCheckResultDuplicate
 		return
@@ -104,7 +102,6 @@ func (q *Queue) Enqueue(t trip.Trip, spanCtx trace.SpanContext, result *string) 
 
 	q.seqCounter++
 
-	// 2. Если очередь не заполнена: добавляем в кучу
 	if len(q.heap) < q.capacity {
 		task := &Task{Trip: t, SpanContext: spanCtx, seq: q.seqCounter}
 		heap.Push(&q.heap, task)
@@ -114,7 +111,6 @@ func (q *Queue) Enqueue(t trip.Trip, spanCtx trace.SpanContext, result *string) 
 		return
 	}
 
-	// 3. Очередь заполнена: ищем самую свежую поездку в очереди
 	maxIdx := 0
 	maxTime := effectiveTime(q.heap[0].Trip)
 	for i := 1; i < len(q.heap); i++ {
@@ -126,16 +122,16 @@ func (q *Queue) Enqueue(t trip.Trip, spanCtx trace.SpanContext, result *string) 
 	}
 
 	newTripTime := effectiveTime(t)
-	// Если новая поездка молчит дольше (её время раньше maxTime) -> вытесняем самую свежую
+
 	if newTripTime.Before(maxTime) {
 		evicted := heap.Remove(&q.heap, maxIdx).(*Task)
 		delete(q.status, evicted.Trip.ID)
 
 		if q.metrics != nil {
-			q.metrics.StaleCheck(context.Background(), staleCheckResultDropped)
+			q.metrics.StaleCheck(ctx, staleCheckResultDropped)
 		}
 		if q.logger != nil {
-			q.logger.Warn("position request queue is full, trip evicted", slog.String("trip_id", evicted.Trip.ID.String()))
+			q.logger.WarnContext(ctx, "position request queue is full, trip evicted", slog.String("trip_id", evicted.Trip.ID.String()))
 		}
 
 		task := &Task{Trip: t, SpanContext: spanCtx, seq: q.seqCounter}
@@ -145,7 +141,6 @@ func (q *Queue) Enqueue(t trip.Trip, spanCtx trace.SpanContext, result *string) 
 		return
 	}
 
-	// Новая поездка свежее всех -> дропается она сама
 	*result = staleCheckResultDropped
 }
 

@@ -4,45 +4,20 @@ package trip_test
 
 import (
 	"context"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
 	"github.com/George1487/MalyginGeorge/internal/domain/trip"
 	"github.com/George1487/MalyginGeorge/internal/infra/postgres/transaction"
 	triprepo "github.com/George1487/MalyginGeorge/internal/repository/trip"
+	"github.com/George1487/MalyginGeorge/internal/testenv"
 )
 
-func getTestPool(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		// #nosec G101 -- default local dev postgres connection string for test environment
-		dbURL = "postgres://tripgo:tripgo@localhost:23032/tripgo?sslmode=disable"
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	pool, err := pgxpool.New(ctx, dbURL)
-	require.NoError(t, err)
-
-	err = pool.Ping(ctx)
-	require.NoError(t, err, "database must be reachable for integration tests")
-
-	t.Cleanup(func() {
-		pool.Close()
-	})
-
-	return pool
-}
-
 func TestRepository_Save_and_Get(t *testing.T) {
-	pool := getTestPool(t)
+	pool := testenv.Postgres(t, "../../../migrations")
 	repo := triprepo.New(pool)
 	ctx := context.Background()
 
@@ -84,7 +59,7 @@ func TestRepository_Save_and_Get(t *testing.T) {
 }
 
 func TestRepository_Update(t *testing.T) {
-	pool := getTestPool(t)
+	pool := testenv.Postgres(t, "../../../migrations")
 	repo := triprepo.New(pool)
 	ctx := context.Background()
 
@@ -126,7 +101,7 @@ func TestRepository_Update(t *testing.T) {
 }
 
 func TestRepository_Transaction_Rollback_On_History_Error(t *testing.T) {
-	pool := getTestPool(t)
+	pool := testenv.Postgres(t, "../../../migrations")
 	repo := triprepo.New(pool)
 	txManager := transaction.NewPgxTxManager(pool)
 	ctx := context.Background()
@@ -179,14 +154,13 @@ func TestRepository_Transaction_Rollback_On_History_Error(t *testing.T) {
 }
 
 func TestRepository_GetTripsSurvey(t *testing.T) {
-	pool := getTestPool(t)
+	pool := testenv.Postgres(t, "../../../migrations")
 	repo := triprepo.New(pool)
 	ctx := context.Background()
 
 	now := time.Now().Truncate(time.Microsecond).UTC()
 	staleAfter := 60 * time.Second
 
-	// 1. Stale active trip without positions (started 120s ago) -> Should be returned
 	staleTripNoPositions := trip.Trip{
 		ID:         uuid.New(),
 		UserID:     uuid.New(),
@@ -198,7 +172,6 @@ func TestRepository_GetTripsSurvey(t *testing.T) {
 		StartedAt:  now.Add(-120 * time.Second),
 	}
 
-	// 2. Stale active trip with old position (started 300s ago, last position 90s ago) -> Should be returned
 	lastPos := now.Add(-90 * time.Second)
 	staleTripWithPosition := trip.Trip{
 		ID:             uuid.New(),
@@ -212,7 +185,6 @@ func TestRepository_GetTripsSurvey(t *testing.T) {
 		LastPositionAt: &lastPos,
 	}
 
-	// 3. Fresh active trip (started 300s ago, last position 10s ago) -> Should NOT be returned
 	freshPos := now.Add(-10 * time.Second)
 	freshTrip := trip.Trip{
 		ID:             uuid.New(),
@@ -226,7 +198,6 @@ func TestRepository_GetTripsSurvey(t *testing.T) {
 		LastPositionAt: &freshPos,
 	}
 
-	// 4. Completed trip (started 300s ago, finished 100s ago) -> Should NOT be returned
 	finishedAt := now.Add(-100 * time.Second)
 	completedTrip := trip.Trip{
 		ID:         uuid.New(),

@@ -72,7 +72,7 @@ func (w *WorkerPool) processTask(ctx context.Context, task *Task, timeout time.D
 	if task.SpanContext.IsValid() {
 		spanOpts = append(spanOpts, trace.WithLinks(trace.Link{SpanContext: task.SpanContext}))
 	}
-	workerCtx, span := w.tracer.Start(context.Background(), "positions.worker.process", spanOpts...)
+	workerCtx, span := w.tracer.Start(ctx, "positions.worker.process", spanOpts...)
 	defer span.End()
 
 	span.SetAttributes(

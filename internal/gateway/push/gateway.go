@@ -27,6 +27,7 @@ var ErrTransport = errors.New("push service transport error")
 type HTTPStatusError struct {
 	StatusCode int
 	Body       string
+	RetryAfter string
 }
 
 func (e *HTTPStatusError) Error() string {
@@ -61,11 +62,15 @@ type pushPayload struct {
 }
 
 func (g *Gateway) RequestPosition(ctx context.Context, driverID, tripID uuid.UUID) error {
+	return g.send(ctx, uuid.NewString(), driverID, tripID)
+}
+
+func (g *Gateway) send(ctx context.Context, requestID string, driverID, tripID uuid.UUID) error {
 	ctx, span := g.tracer.Start(ctx, "push_service.request_position")
 	defer span.End()
 
 	payload := pushPayload{
-		RequestID:   uuid.NewString(),
+		RequestID:   requestID,
 		RecipientID: driverID,
 		Kind:        requestPositionKind,
 		Data: map[string]string{
@@ -86,7 +91,7 @@ func (g *Gateway) RequestPosition(ctx context.Context, driverID, tripID uuid.UUI
 
 	resp, err := g.client.Do(req)
 	if err != nil {
-		transportErr := fmt.Errorf("%w: %v", ErrTransport, err)
+		transportErr := fmt.Errorf("%w: %w", ErrTransport, err)
 		span.RecordError(transportErr)
 		span.SetStatus(codes.Error, transportErr.Error())
 		return transportErr
@@ -101,6 +106,7 @@ func (g *Gateway) RequestPosition(ctx context.Context, driverID, tripID uuid.UUI
 		statusErr := &HTTPStatusError{
 			StatusCode: resp.StatusCode,
 			Body:       string(limitedBody),
+			RetryAfter: resp.Header.Get("Retry-After"),
 		}
 		span.RecordError(statusErr)
 		span.SetStatus(codes.Error, statusErr.Error())

@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
-	"go.opentelemetry.io/otel/trace"
 
 	"github.com/George1487/MalyginGeorge/internal/domain/trip"
 	"github.com/George1487/MalyginGeorge/internal/worker/positions"
@@ -21,7 +20,6 @@ func TestQueue_Enqueue(t *testing.T) {
 		bufferSize int
 		setup      func(q *positions.Queue)
 		trip       trip.Trip
-		spanCtx    trace.SpanContext
 	}
 
 	type out struct {
@@ -45,7 +43,6 @@ func TestQueue_Enqueue(t *testing.T) {
 				bufferSize: 10,
 				setup:      func(q *positions.Queue) {},
 				trip:       testTrip,
-				spanCtx:    trace.SpanContext{},
 			},
 			out: out{
 				assert: func(t *testing.T, q *positions.Queue, result string) {
@@ -63,11 +60,10 @@ func TestQueue_Enqueue(t *testing.T) {
 				bufferSize: 10,
 				setup: func(q *positions.Queue) {
 					var res string
-					q.Enqueue(testTrip, trace.SpanContext{}, &res)
+					q.Enqueue(t.Context(), testTrip, &res)
 					require.Equal(t, "queued", res)
 				},
-				trip:    testTrip,
-				spanCtx: trace.SpanContext{},
+				trip: testTrip,
 			},
 			out: out{
 				assert: func(t *testing.T, q *positions.Queue, result string) {
@@ -82,11 +78,10 @@ func TestQueue_Enqueue(t *testing.T) {
 				setup: func(q *positions.Queue) {
 					otherTrip := trip.Trip{ID: uuid.New(), DriverID: uuid.New()}
 					var res string
-					q.Enqueue(otherTrip, trace.SpanContext{}, &res)
+					q.Enqueue(t.Context(), otherTrip, &res)
 					require.Equal(t, "queued", res)
 				},
-				trip:    testTrip,
-				spanCtx: trace.SpanContext{},
+				trip: testTrip,
 			},
 			out: out{
 				assert: func(t *testing.T, q *positions.Queue, result string) {
@@ -105,7 +100,7 @@ func TestQueue_Enqueue(t *testing.T) {
 			tt.in.setup(q)
 
 			var result string
-			q.Enqueue(tt.in.trip, tt.in.spanCtx, &result)
+			q.Enqueue(t.Context(), tt.in.trip, &result)
 
 			tt.out.assert(t, q, result)
 		})
@@ -142,7 +137,7 @@ func TestQueue_Delete(t *testing.T) {
 				bufferSize: 10,
 				setup: func(q *positions.Queue, id uuid.UUID) {
 					var res string
-					q.Enqueue(testTrip, trace.SpanContext{}, &res)
+					q.Enqueue(t.Context(), testTrip, &res)
 					require.Equal(t, "queued", res)
 				},
 				deleteID: func(id uuid.UUID) uuid.UUID {
@@ -152,7 +147,7 @@ func TestQueue_Delete(t *testing.T) {
 			out: out{
 				assert: func(t *testing.T, q *positions.Queue, id uuid.UUID) {
 					var res string
-					q.Enqueue(testTrip, trace.SpanContext{}, &res)
+					q.Enqueue(t.Context(), testTrip, &res)
 					require.Equal(t, "queued", res)
 				},
 			},
@@ -169,7 +164,7 @@ func TestQueue_Delete(t *testing.T) {
 			out: out{
 				assert: func(t *testing.T, q *positions.Queue, id uuid.UUID) {
 					var res string
-					q.Enqueue(testTrip, trace.SpanContext{}, &res)
+					q.Enqueue(t.Context(), testTrip, &res)
 					require.Equal(t, "queued", res)
 				},
 			},
@@ -219,7 +214,7 @@ func TestQueue_Dequeue(t *testing.T) {
 				bufferSize: 10,
 				setup: func(q *positions.Queue, ctx context.Context, cancel context.CancelFunc) {
 					var res string
-					q.Enqueue(testTrip, trace.SpanContext{}, &res)
+					q.Enqueue(t.Context(), testTrip, &res)
 				},
 			},
 			out: out{
@@ -291,7 +286,7 @@ func TestQueue_PriorityOrder(t *testing.T) {
 		{
 			name: "trips enqueued in mixed order are dequeued starting with the one silent longest",
 			in: in{
-				trips: []trip.Trip{trip3, trip1, trip2}, // enqueued mixed: 12:00, 10:00, 11:00
+				trips: []trip.Trip{trip3, trip1, trip2},
 			},
 			out: out{
 				assert: func(t *testing.T, dequeuedIDs, expectedIDs []uuid.UUID) {
@@ -310,7 +305,7 @@ func TestQueue_PriorityOrder(t *testing.T) {
 
 			for _, tr := range tt.in.trips {
 				var res string
-				q.Enqueue(tr, trace.SpanContext{}, &res)
+				q.Enqueue(t.Context(), tr, &res)
 				require.Equal(t, "queued", res)
 			}
 
@@ -340,10 +335,10 @@ func TestQueue_Eviction(t *testing.T) {
 		assert func(t *testing.T, q *positions.Queue)
 	}
 
-	time1 := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC) // oldest
+	time1 := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
 	time2 := time.Date(2026, 1, 1, 11, 0, 0, 0, time.UTC)
-	time3 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC) // freshest
-	time4 := time.Date(2026, 1, 1, 13, 0, 0, 0, time.UTC) // even fresher
+	time3 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	time4 := time.Date(2026, 1, 1, 13, 0, 0, 0, time.UTC)
 
 	trip1 := trip.Trip{ID: uuid.New(), StartedAt: time1}
 	trip2 := trip.Trip{ID: uuid.New(), StartedAt: time2}
@@ -361,25 +356,22 @@ func TestQueue_Eviction(t *testing.T) {
 				capacity: 2,
 				action: func(q *positions.Queue) {
 					var res string
-					// Fill queue of 2 with trip1 (10:00) and trip3 (12:00)
-					q.Enqueue(trip1, trace.SpanContext{}, &res)
+
+					q.Enqueue(t.Context(), trip1, &res)
 					require.Equal(t, "queued", res)
 
-					q.Enqueue(trip3, trace.SpanContext{}, &res)
+					q.Enqueue(t.Context(), trip3, &res)
 					require.Equal(t, "queued", res)
 
-					// Enqueue trip2 (11:00) - older than trip3 (12:00), so trip3 is evicted, trip2 queued
-					q.Enqueue(trip2, trace.SpanContext{}, &res)
+					q.Enqueue(t.Context(), trip2, &res)
 					require.Equal(t, "queued", res)
 
-					// Enqueue trip4 (13:00) - fresher than everything in queue, so trip4 itself dropped
-					q.Enqueue(trip4, trace.SpanContext{}, &res)
+					q.Enqueue(t.Context(), trip4, &res)
 					require.Equal(t, "dropped", res)
 				},
 			},
 			out: out{
 				assert: func(t *testing.T, q *positions.Queue) {
-					// Queue should contain trip1 (10:00) and trip2 (11:00)
 					t1, _ := q.Dequeue(context.Background())
 					require.Equal(t, trip1.ID, t1.Trip.ID)
 

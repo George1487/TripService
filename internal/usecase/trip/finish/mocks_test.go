@@ -14,6 +14,7 @@ import (
 	reflect "reflect"
 
 	trip "github.com/George1487/MalyginGeorge/internal/domain/trip"
+	model "github.com/George1487/MalyginGeorge/internal/model"
 	uuid "github.com/google/uuid"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -109,6 +110,44 @@ func (mr *MocktripHistoryRepositoryMockRecorder) AddTransition(ctx, tripID, from
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddTransition", reflect.TypeOf((*MocktripHistoryRepository)(nil).AddTransition), ctx, tripID, fromStatus, toStatus, reason)
 }
 
+// MockoutboxRepository is a mock of outboxRepository interface.
+type MockoutboxRepository struct {
+	ctrl     *gomock.Controller
+	recorder *MockoutboxRepositoryMockRecorder
+	isgomock struct{}
+}
+
+// MockoutboxRepositoryMockRecorder is the mock recorder for MockoutboxRepository.
+type MockoutboxRepositoryMockRecorder struct {
+	mock *MockoutboxRepository
+}
+
+// NewMockoutboxRepository creates a new mock instance.
+func NewMockoutboxRepository(ctrl *gomock.Controller) *MockoutboxRepository {
+	mock := &MockoutboxRepository{ctrl: ctrl}
+	mock.recorder = &MockoutboxRepositoryMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockoutboxRepository) EXPECT() *MockoutboxRepositoryMockRecorder {
+	return m.recorder
+}
+
+// Enqueue mocks base method.
+func (m *MockoutboxRepository) Enqueue(ctx context.Context, event model.TripCompletedEvent) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Enqueue", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Enqueue indicates an expected call of Enqueue.
+func (mr *MockoutboxRepositoryMockRecorder) Enqueue(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Enqueue", reflect.TypeOf((*MockoutboxRepository)(nil).Enqueue), ctx, event)
+}
+
 // MocktxManager is a mock of txManager interface.
 type MocktxManager struct {
 	ctrl     *gomock.Controller
@@ -131,6 +170,20 @@ func NewMocktxManager(ctrl *gomock.Controller) *MocktxManager {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MocktxManager) EXPECT() *MocktxManagerMockRecorder {
 	return m.recorder
+}
+
+// AfterCommit mocks base method.
+func (m *MocktxManager) AfterCommit(ctx context.Context, fn func(context.Context)) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AfterCommit", ctx, fn)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// AfterCommit indicates an expected call of AfterCommit.
+func (mr *MocktxManagerMockRecorder) AfterCommit(ctx, fn any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AfterCommit", reflect.TypeOf((*MocktxManager)(nil).AfterCommit), ctx, fn)
 }
 
 // Do mocks base method.
